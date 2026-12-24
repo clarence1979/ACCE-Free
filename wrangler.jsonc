@@ -1,0 +1,23 @@
+{
+  // Publishes this repo to Cloudflare on every push to main. Each folder has its own address: see hosting/worker.js.
+  "name": "acce-free",
+  "main": "hosting/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": ".", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": true },
+  "routes": [
+    { "pattern": "electronics.teachingtools.dev", "custom_domain": true },
+    { "pattern": "hack.teachingtools.dev", "custom_domain": true },
+    { "pattern": "sensehat.teachingtools.dev", "custom_domain": true },
+    { "pattern": "drones.teachingtools.dev", "custom_domain": true },
+    { "pattern": "drone.teachingtools.dev", "custom_domain": true },
+    { "pattern": "pseudocode.teachingtools.dev", "custom_domain": true },
+    { "pattern": "gandalf.teachingtools.dev", "custom_domain": true },
+    { "pattern": "city.teachingtools.dev", "custom_domain": true },
+    { "pattern": "sentry.teachingtools.dev", "custom_domain": true },
+    { "pattern": "blender.teachingtools.dev", "custom_domain": true },
+    { "pattern": "network.teachingtools.dev", "custom_domain": true },
+    { "pattern": "python.teachingtools.dev", "custom_domain": true }
+  ],
+  "workers_dev": true,
+  "preview_urls": false
+}

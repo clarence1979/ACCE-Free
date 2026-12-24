@@ -8,3 +8,4 @@ README.md
 node_modules
 .wrangler
 tello-edutech-2024
+.gitignore

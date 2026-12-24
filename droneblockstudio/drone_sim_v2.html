@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<!--
+  © 2026 Clarence Goh, trading as Digital Vector (ABN 24 536 830 970). All rights reserved.
+  This software is licensed, not sold, and is free to use for learning and teaching only.
+  You may not sell, copy, republish, modify, adapt, decompile, reverse-engineer or use any
+  part of it to train AI, in any form, without written permission from Digital Vector.
+  Open-source parts remain under their own licences.
+  Terms and privacy: https://materials.teachingtools.dev/terms.html   Contact: info@digitalvector.com.au
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DroneBlocks &amp; djitellopy Python Simulator // v2</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@300;400;500;700&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js"></script>
+
+<style>
+  :root {
+    --bg-deep: #05070f;
+    --bg-panel: #0a0e1f;
+    --bg-elevated: #0e1428;
+    --bg-header: #11172e;
+    --border: #1a2548;
+    --border-glow: #2a3a6a;
+    --cyan: #00e5ff;
+    --cyan-dim: #00b8cc;
+    --purple: #b388ff;
+    --magenta: #ff5cf4;
+    --green: #5cffae;
+    --amber: #ffb347;
+    --red: #ff5577;
+    --text: #d8e3ff;
+    --text-dim: #6f7fa6;
+    --text-faint: #3d4870;
+    --grid-line: rgba(0, 229, 255, 0.06);
+    --col-left: 60%;
+    --row-top: 55%;
+    --gap: 4px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; background: var(--bg-deep); color: var(--text);
+    font-family: 'Rajdhani', sans-serif; overflow: hidden;
+  }
+  body {
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+      radial-gradient(ellipse at 20% 10%, rgba(0, 229, 255, 0.08), transparent 50%),
+      radial-gradient(ellipse at 80% 90%, rgba(179, 136, 255, 0.06), transparent 50%);
+    background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+    user-select: none;
+  }
+
+  header {
+    height: 52px;
+    background: linear-gradient(180deg, rgba(10,14,31,0.95), rgba(10,14,31,0.85));
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 16px; gap: 14px;
+    position: relative; z-index: 10; backdrop-filter: blur(8px);
+  }
+  header::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent); opacity: 0.3;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 30px; height: 30px; border: 1.5px solid var(--cyan);
+    transform: rotate(45deg); position: relative;
+    box-shadow: 0 0 16px rgba(0,229,255,0.5), inset 0 0 8px rgba(0,229,255,0.3);
+  }
+  .brand-mark::before { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(0,229,255,0.6); }
+  .brand-mark::after {
+    content: ''; position: absolute; width: 4px; height: 4px;
+    top: 50%; left: 50%; transform: translate(-50%,-50%);
+    background: var(--cyan); border-radius: 50%; box-shadow: 0 0 6px var(--cyan);
+  }
+  .brand-text { line-height: 1; }
+  .brand-text .title {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 14px;
+    letter-spacing: 2px; color: var(--text);
+    text-shadow: 0 0 8px rgba(0,229,255,0.4);
+  }
+  .brand-text .title span { color: var(--cyan); }
+  .brand-text .sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 1.5px;
+    color: var(--text-faint); margin-top: 2px; text-transform: uppercase;
+  }
+  .header-spacer { flex: 1; }
+  .header-stat {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px;
+    color: var(--text-dim); text-transform: uppercase; padding: 6px 10px;
+    border: 1px solid var(--border); background: rgba(0,0,0,0.3);
+  }
+  .header-stat span { color: var(--green); font-weight: 700; }
+  .header-stat.battery span.warn { color: var(--amber); }
+  .header-stat.battery span.crit { color: var(--red); }
+  .pulse-dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green); animation: pulse 1.5s ease-in-out infinite; margin-right: 4px;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(92,255,174,0.7); }
+    50% { box-shadow: 0 0 0 6px rgba(92,255,174,0); }
+  }
+
+  main {
+    height: calc(100vh - 52px); display: grid;
+    grid-template-columns: var(--col-left) var(--gap) 1fr;
+  }
+  main.left-collapsed  { grid-template-columns: 44px var(--gap) 1fr; }
+  main.right-collapsed { grid-template-columns: 1fr var(--gap) 44px; }
+
+  #right-col { display: grid; grid-template-rows: var(--row-top) var(--gap) 1fr; min-width: 0; min-height: 0; }
+  #right-col.top-collapsed    { grid-template-rows: 44px var(--gap) 1fr; }
+  #right-col.bottom-collapsed { grid-template-rows: 1fr var(--gap) 44px; }
+
+  .splitter { background: var(--border); position: relative; transition: background 0.15s; }
+  .splitter:hover, .splitter.dragging { background: var(--cyan); }
+  .splitter-vertical { cursor: ew-resize; }
+  .splitter-horizontal { cursor: ns-resize; }
+  .splitter::after {
+    content: ''; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%,-50%); background: var(--text-faint); transition: background 0.15s;
+  }
+  .splitter:hover::after, .splitter.dragging::after { background: white; }
+  .splitter-vertical::after { width: 2px; height: 28px; }
+  .splitter-horizontal::after { width: 28px; height: 2px; }
+  .splitter-disabled { pointer-events: none; opacity: 0.4; }
+
+  .pane {
+    display: flex; flex-direction: column;
+    min-width: 0; min-height: 0;
+    background: var(--bg-panel); overflow: hidden;
+  }
+  .pane-header {
+    flex-shrink: 0; height: 38px;
+    background: var(--bg-header); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 8px 0 12px; gap: 8px;
+    font-family: 'Orbitron', sans-serif; font-size: 10px;
+    letter-spacing: 1.5px; text-transform: uppercase;
+  }
+  .pane-title-icon { color: var(--cyan); font-weight: 700; text-shadow: 0 0 6px var(--cyan); }
+  .pane-title { color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pane-title em {
+    color: var(--text-dim); font-style: normal; font-weight: 400;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: lowercase;
+    letter-spacing: 0; margin-left: 6px;
+  }
+  .pane-spacer { flex: 1; }
+  .pane-btn {
+    width: 24px; height: 24px; background: transparent;
+    border: 1px solid var(--border); color: var(--text-dim);
+    cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; padding: 0;
+  }
+  .pane-btn:hover { color: var(--cyan); border-color: var(--cyan); background: rgba(0,229,255,0.08); }
+  .pane-body {
+    flex: 1; min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; position: relative; overflow: hidden;
+  }
+  .pane.collapsed .pane-body, .pane.collapsed .pane-footer { display: none; }
+  .pane.collapsed .pane-header { border-bottom: none; }
+  .pane.collapsed .pane-header > .lib-selector,
+  .pane.collapsed .pane-header > .editor-select,
+  .pane.collapsed .pane-header > .inline-tabs,
+  .pane.collapsed .pane-header > .pane-btn:not([data-collapse]) { display: none; }
+  #pane-viewport.collapsed .pane-header > *:not([data-collapse]) { display: none; }
+  #pane-viewport.collapsed .pane-header { padding: 0; justify-content: center; }
+  .pane.collapsed .pane-header > [data-collapse] {
+    color: var(--cyan); border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.15); box-shadow: 0 0 8px rgba(0, 229, 255, 0.35);
+  }
+  .pane-footer {
+    flex-shrink: 0; background: var(--bg-elevated);
+    border-top: 1px solid var(--border); padding: 8px 10px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+
+  .lib-selector {
+    display: flex; align-items: center; gap: 4px;
+    padding: 3px; background: var(--bg-deep);
+    border: 1px solid var(--border); margin-right: 4px;
+  }
+  .lib-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; color: var(--text-faint);
+    letter-spacing: 1.5px; padding: 0 6px 0 4px;
+  }
+  .lib-radio { display: none; }
+  .lib-option {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px; font-weight: 700; letter-spacing: 1px;
+    color: var(--text-dim); cursor: pointer;
+    padding: 5px 10px; border: 1px solid transparent; transition: all 0.15s;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .lib-option::before {
+    content: ''; width: 8px; height: 8px; border-radius: 50%;
+    border: 1.5px solid var(--text-faint); transition: all 0.15s;
+  }
+  .lib-option:hover { color: var(--text); }
+  .lib-radio:checked + .lib-option { color: var(--cyan); border-color: var(--cyan); background: rgba(0,229,255,0.08); }
+  .lib-radio:checked + .lib-option::before { background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+
+  .inline-tabs { display: flex; gap: 2px; margin-left: 4px; }
+  .inline-tab {
+    background: transparent; border: 1px solid var(--border); color: var(--text-faint);
+    font-family: 'Orbitron', sans-serif; font-size: 9px; letter-spacing: 1.5px;
+    text-transform: uppercase; padding: 4px 10px; cursor: pointer; transition: all 0.15s;
+  }
+  .inline-tab:hover { color: var(--text-dim); }
+  .inline-tab.active { color: var(--cyan); border-color: var(--cyan); background: rgba(0,229,255,0.08); }
+
+  #viewport-wrap {
+    flex: 1; position: relative;
+    background: radial-gradient(ellipse at center, #0a1230 0%, #03060f 100%);
+    overflow: hidden;
+  }
+  #viewport { width: 100%; height: 100%; display: block; }
+  .hud {
+    position: absolute; pointer-events: none;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--cyan); text-shadow: 0 0 8px rgba(0,229,255,0.6); z-index: 2;
+  }
+  .hud-tl { top: 12px; left: 12px; }
+  .hud-tr { top: 12px; right: 12px; text-align: right; }
+  .hud-bl { bottom: 12px; left: 12px; }
+  .hud-br { bottom: 12px; right: 12px; text-align: right; }
+  .hud-block {
+    background: rgba(5,7,15,0.65); border: 1px solid rgba(0,229,255,0.25);
+    padding: 6px 10px; margin-bottom: 6px; backdrop-filter: blur(4px); min-width: 110px;
+  }
+  .hud-block .label { font-size: 9px; color: var(--text-dim); letter-spacing: 1.5px; text-transform: uppercase; }
+  .hud-block .value { font-size: 13px; font-weight: 500; color: var(--cyan); }
+  .hud-block.armed .value, .hud-block.armed .label { color: var(--green); }
+  .hud-corner { position: absolute; width: 22px; height: 22px; border: 1px solid var(--cyan); opacity: 0.5; z-index: 2; }
+  .hud-corner.tl { top: 6px; left: 6px;   border-right: none; border-bottom: none; }
+  .hud-corner.tr { top: 6px; right: 6px;  border-left: none;  border-bottom: none; }
+  .hud-corner.bl { bottom: 6px; left: 6px;border-right: none; border-top: none; }
+  .hud-corner.br { bottom: 6px; right: 6px;border-left: none; border-top: none; }
+  .scan-line {
+    position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: linear-gradient(180deg, transparent 49.9%, rgba(0,229,255,0.04) 50%, transparent 50.1%);
+    background-size: 100% 4px;
+  }
+  .view-controls {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 4px; z-index: 5;
+  }
+  .view-btn {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px;
+    background: rgba(5,7,15,0.7); border: 1px solid var(--border);
+    color: var(--text-dim); padding: 5px 11px; cursor: pointer;
+    transition: all 0.15s; backdrop-filter: blur(4px);
+  }
+  .view-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+  .view-btn.active { color: var(--cyan); border-color: var(--cyan); background: rgba(0,229,255,0.12); }
+
+  .cm-host { flex: 1; min-height: 0; display: flex; background: #1e1e1e; }
+  .CodeMirror {
+    flex: 1; min-height: 0; height: 100%;
+    font-family: 'JetBrains Mono','Cascadia Code',Consolas,Menlo,monospace !important;
+    font-size: 13px !important; line-height: 1.55 !important;
+  }
+  .cm-s-vsc-dark.CodeMirror { background: #1e1e1e; color: #d4d4d4; }
+  .cm-s-vsc-dark .CodeMirror-gutters { background: #1e1e1e; border-right: 1px solid #2d2d30; width: 48px; }
+  .cm-s-vsc-dark .CodeMirror-linenumber { color: #858585; padding: 0 8px 0 0; font-size: 12px; }
+  .cm-s-vsc-dark .CodeMirror-cursor { border-left: 2px solid #aeafad; }
+  .cm-s-vsc-dark .CodeMirror-selected { background: #264f78 !important; }
+  .cm-s-vsc-dark .CodeMirror-focused .CodeMirror-selected { background: #264f78 !important; }
+  .cm-s-vsc-dark .CodeMirror-activeline-background { background: #2a2d2e; }
+  .cm-s-vsc-dark .CodeMirror-activeline-gutter .CodeMirror-linenumber { color: #c6c6c6; }
+  .cm-s-vsc-dark .CodeMirror-matchingbracket { color: #ffd700 !important; text-decoration: underline; text-underline-offset: 2px; }
+  .cm-s-vsc-dark .cm-keyword  { color: #c586c0; }
+  .cm-s-vsc-dark .cm-builtin  { color: #4ec9b0; }
+  .cm-s-vsc-dark .cm-atom     { color: #569cd6; }
+  .cm-s-vsc-dark .cm-string   { color: #ce9178; }
+  .cm-s-vsc-dark .cm-string-2 { color: #ce9178; }
+  .cm-s-vsc-dark .cm-number   { color: #b5cea8; }
+  .cm-s-vsc-dark .cm-comment  { color: #6a9955; font-style: italic; }
+  .cm-s-vsc-dark .cm-def      { color: #dcdcaa; }
+  .cm-s-vsc-dark .cm-variable { color: #9cdcfe; }
+  .cm-s-vsc-dark .cm-variable-2 { color: #9cdcfe; }
+  .cm-s-vsc-dark .cm-property { color: #dcdcaa; }
+  .cm-s-vsc-dark .cm-operator { color: #d4d4d4; }
+  .cm-s-vsc-dark .cm-meta     { color: #c586c0; }
+  .cm-s-vsc-dark .cm-bracket  { color: #d4d4d4; }
+  .cm-s-vsc-dark .cm-error    { color: var(--red); background: rgba(255,85,119,0.08); }
+
+  .console-body {
+    flex: 1; overflow-y: auto; overflow-x: auto; background: #1a1a1a;
+    padding: 10px 14px; font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; line-height: 1.6; user-select: text; color: #d4d4d4;
+  }
+  .console-line { white-space: pre-wrap; word-break: break-word; }
+  .console-line.sys { color: #858585; }
+  .console-line.cmd { color: #4ec9b0; }
+  .console-line.cmd::before { content: '› '; opacity: 0.7; }
+  .console-line.ok { color: #b5cea8; }
+  .console-line.ok::before { content: '✓ '; }
+  .console-line.warn { color: #dcdcaa; }
+  .console-line.warn::before { content: '⚠ '; }
+  .console-line.err { color: #f48771; }
+  .console-line.err::before { content: '✗ '; }
+  .console-line.print { color: #c586c0; }
+  .console-line.input-echo { color: #b388ff; }
+  .console-line.input-echo::before { content: '? '; }
+
+  .ref-body { flex: 1; overflow-y: auto; padding: 12px 14px; user-select: text; background: var(--bg-panel); }
+  .ref-section { margin-bottom: 16px; }
+  .ref-section h3 {
+    font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: 2px;
+    color: var(--cyan); text-transform: uppercase; margin-bottom: 6px;
+    padding-bottom: 4px; border-bottom: 1px solid var(--border);
+  }
+  .ref-cmd {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text);
+    background: var(--bg-elevated); border-left: 2px solid var(--purple);
+    padding: 6px 10px; margin-bottom: 4px; cursor: pointer; transition: all 0.15s;
+  }
+  .ref-cmd:hover { border-left-color: var(--cyan); background: rgba(0,229,255,0.05); }
+  .ref-cmd .desc {
+    display: block; font-family: 'Rajdhani', sans-serif; font-size: 12px;
+    color: var(--text-dim); margin-top: 2px; font-weight: 300;
+  }
+
+  .btn {
+    font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 10px;
+    letter-spacing: 1.5px; text-transform: uppercase; padding: 7px 12px;
+    background: var(--bg-deep); border: 1px solid var(--border); color: var(--text-dim);
+    cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { color: var(--text); border-color: var(--border-glow); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-run { color: var(--green); border-color: var(--green); background: rgba(92,255,174,0.1); }
+  .btn-run:hover:not(:disabled) { background: rgba(92,255,174,0.2); box-shadow: 0 0 12px rgba(92,255,174,0.5); }
+  .btn-stop { color: var(--red); border-color: var(--red); }
+  .btn-stop:hover:not(:disabled) { background: rgba(255,85,119,0.15); box-shadow: 0 0 12px rgba(255,85,119,0.4); }
+
+  .editor-select {
+    background: var(--bg-deep); border: 1px solid var(--border); color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    padding: 4px 8px; cursor: pointer; outline: none;
+  }
+  .editor-select:focus, .editor-select:hover { border-color: var(--cyan); }
+
+  .speed-control {
+    margin-left: auto; display: flex; align-items: center; gap: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-dim); letter-spacing: 1px;
+  }
+  .speed-control input[type=range] {
+    -webkit-appearance: none; width: 80px; height: 2px;
+    background: var(--border); outline: none;
+  }
+  .speed-control input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 12px; height: 12px;
+    background: var(--cyan); border-radius: 50%; cursor: pointer; box-shadow: 0 0 6px var(--cyan);
+  }
+  .speed-control input[type=range]::-moz-range-thumb {
+    width: 12px; height: 12px; background: var(--cyan); border-radius: 50%;
+    cursor: pointer; border: none; box-shadow: 0 0 6px var(--cyan);
+  }
+
+  #loading {
+    position: fixed; inset: 0; background: var(--bg-deep); z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity 0.6s;
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  .boot-screen { width: min(560px, 90vw); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--cyan); }
+  .boot-title {
+    font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 900;
+    letter-spacing: 4px; color: var(--text); text-align: center; margin-bottom: 6px;
+    text-shadow: 0 0 20px rgba(0,229,255,0.6);
+  }
+  .boot-title span { color: var(--cyan); }
+  .boot-version { text-align: center; color: var(--purple); letter-spacing: 3px; font-size: 11px; margin-bottom: 4px; font-weight: 700; }
+  .boot-sub { text-align: center; color: var(--text-faint); letter-spacing: 3px; font-size: 10px; margin-bottom: 28px; }
+  .boot-log { height: 160px; overflow: hidden; border: 1px solid var(--border); background: rgba(0,0,0,0.4); padding: 10px 14px; line-height: 1.6; }
+  .boot-log .line { opacity: 0; animation: bootline 0.3s forwards; }
+  @keyframes bootline { to { opacity: 1; } }
+  .boot-progress { margin-top: 16px; height: 4px; background: var(--border); overflow: hidden; position: relative; }
+  .boot-progress::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: scan 1.5s linear infinite;
+  }
+  @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--bg-elevated); border: 1px solid var(--cyan); color: var(--text);
+    padding: 10px 18px; font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: 1px;
+    box-shadow: 0 4px 24px rgba(0,229,255,0.4), 0 0 16px rgba(0,229,255,0.2);
+    z-index: 200; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(-8px); }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border: 2px solid var(--bg-deep); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-glow); }
+  .CodeMirror ::-webkit-scrollbar-track { background: #1e1e1e; }
+  .CodeMirror ::-webkit-scrollbar-thumb { background: #424242; border: 2px solid #1e1e1e; }
+  .CodeMirror ::-webkit-scrollbar-thumb:hover { background: #5a5a5a; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <div class="brand-text">
+      <div class="title">DRONE<span>BLOCKS</span> &amp; DJI<span>TELLO</span>PY SIM</div>
+      <div class="sub">Self-Hosted Classroom Edition · v2</div>
+    </div>
+  </div>
+  <div class="header-spacer"></div>
+  <div class="header-stat" id="stat-status"><span class="pulse-dot"></span><span id="status-text">READY</span></div>
+  <div class="header-stat battery">BAT <span id="stat-battery">100%</span></div>
+  <div class="header-stat">FPS <span id="stat-fps">--</span></div>
+  <button class="btn" id="btn-restore-all" title="Restore all panes">⊞ Restore Layout</button>
+</header>
+
+<main id="main-grid">
+
+  <div class="pane" id="pane-viewport">
+    <div class="pane-header">
+      <span class="pane-title-icon">⬢</span>
+      <span class="pane-title">3D Viewport <em>iso</em></span>
+      <span class="pane-spacer"></span>
+      <button class="pane-btn" id="btn-reset-view" title="Reset camera">⟲</button>
+      <button class="pane-btn" data-collapse="left" title="Collapse">▣</button>
+    </div>
+    <div class="pane-body">
+      <div id="viewport-wrap">
+        <canvas id="viewport"></canvas>
+        <div class="scan-line"></div>
+        <span class="hud-corner tl"></span><span class="hud-corner tr"></span>
+        <span class="hud-corner bl"></span><span class="hud-corner br"></span>
+        <div class="view-controls">
+          <button class="view-btn active" data-view="iso">ISO</button>
+          <button class="view-btn" data-view="top">TOP</button>
+          <button class="view-btn" data-view="front">FRONT</button>
+          <button class="view-btn" data-view="side">SIDE</button>
+          <button class="view-btn" data-view="follow">FOLLOW</button>
+        </div>
+        <div class="hud hud-tl">
+          <div class="hud-block" id="hud-flight-block">
+            <div class="label">▸ Flight Status</div>
+            <div class="value" id="flight-status">GROUNDED</div>
+          </div>
+          <div class="hud-block">
+            <div class="label">▸ Altitude</div>
+            <div class="value"><span id="hud-alt">0</span> cm</div>
+          </div>
+        </div>
+        <div class="hud hud-tr">
+          <div class="hud-block">
+            <div class="label">▸ Position (cm)</div>
+            <div class="value" id="hud-pos">0, 0, 0</div>
+          </div>
+          <div class="hud-block">
+            <div class="label">▸ Heading</div>
+            <div class="value" id="hud-heading">0°</div>
+          </div>
+        </div>
+        <div class="hud hud-bl">
+          <div class="hud-block">
+            <div class="label">▸ Queue</div>
+            <div class="value"><span id="hud-queue">0</span> commands</div>
+          </div>
+          <div class="hud-block">
+            <div class="label">▸ Active Library</div>
+            <div class="value" id="hud-lib">DroneBlocks</div>
+          </div>
+        </div>
+        <div class="hud hud-br">
+          <div class="hud-block">
+            <div class="label">▸ Current Action</div>
+            <div class="value" id="hud-action">IDLE</div>
+          </div>
+          <div class="hud-block">
+            <div class="label">▸ Flight Time</div>
+            <div class="value"><span id="hud-time">0</span> s</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="splitter splitter-vertical" id="split-h"></div>
+
+  <div id="right-col">
+    <div class="pane" id="pane-editor">
+      <div class="pane-header">
+        <span class="pane-title-icon">▸</span>
+        <span class="pane-title">Editor <em>mission.py</em></span>
+        <div class="lib-selector" id="lib-selector">
+          <span class="lib-label">LIB</span>
+          <input type="radio" class="lib-radio" name="lib" id="lib-droneblocks" value="droneblocks" checked>
+          <label for="lib-droneblocks" class="lib-option">DroneBlocks</label>
+          <input type="radio" class="lib-radio" name="lib" id="lib-djitellopy" value="djitellopy">
+          <label for="lib-djitellopy" class="lib-option">djitellopy</label>
+        </div>
+        <span class="pane-spacer"></span>
+        <select class="editor-select" id="sample-select" title="Load sample mission">
+          <option value="">▾ Load Sample…</option>
+        </select>
+        <button class="pane-btn" id="btn-copy-code" title="Copy code">⎘</button>
+        <button class="pane-btn" data-collapse="top" title="Collapse">▣</button>
+      </div>
+      <div class="pane-body">
+        <div class="cm-host" id="cm-host"><textarea id="editor"></textarea></div>
+      </div>
+      <div class="pane-footer">
+        <button class="btn btn-run" id="btn-run">▶ Run</button>
+        <button class="btn btn-stop" id="btn-stop" disabled>■ Stop</button>
+        <button class="btn" id="btn-reset">⟲ Reset Drone</button>
+        <div class="speed-control">
+          <span>SPEED</span>
+          <input type="range" id="speed" min="0.25" max="4" step="0.25" value="1">
+          <span id="speed-val">1.00×</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="splitter splitter-horizontal" id="split-v"></div>
+
+    <div class="pane" id="pane-output">
+      <div class="pane-header">
+        <span class="pane-title-icon">▸</span>
+        <span class="pane-title">Output</span>
+        <div class="inline-tabs">
+          <button class="inline-tab active" data-tab="console">Console</button>
+          <button class="inline-tab" data-tab="reference">Reference</button>
+        </div>
+        <span class="pane-spacer"></span>
+        <button class="pane-btn" id="btn-clear-console" title="Clear console">⌫</button>
+        <button class="pane-btn" data-collapse="bottom" title="Collapse">▣</button>
+      </div>
+      <div class="pane-body">
+        <div class="console-body" id="console" data-tab="console"></div>
+        <div class="ref-body" id="reference" data-tab="reference" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="loading">
+  <div class="boot-screen">
+    <div class="boot-title">DRONE<span>BLOCKS</span> + DJI<span>TELLO</span>PY</div>
+    <div class="boot-version">VERSION 2.0</div>
+    <div class="boot-sub">// SELF-HOSTED CLASSROOM EDITION //</div>
+    <div class="boot-log" id="boot-log"></div>
+    <div class="boot-progress"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const CM_PER_INCH = 2.54;
+const TAKEOFF_ALT = 100;
+const DEFAULT_SPEED = 80;
+const FLIP_DURATION = 0.9;
+const ROTATE_DEG_PER_SEC = 90;
+let speedMul = 1.0;
+let followCam = false;
+
+const logical = {
+  pos: new THREE.Vector3(0, 0.5, 0),
+  yaw: 0,
+  airborne: false,
+  speedSetting: 50,
+  takeoffEpoch: 0,
+  flightTimeAccum: 0,
+  battery: 100,
+  temperature: 28,
+};
+
+function logicalForwardVec() {
+  return new THREE.Vector3(-Math.sin(logical.yaw), 0, -Math.cos(logical.yaw));
+}
+function logicalRightVec() {
+  return new THREE.Vector3(Math.cos(logical.yaw), 0, -Math.sin(logical.yaw));
+}
+
+const bootLog = document.getElementById('boot-log');
+function boot(msg, delay = 0) {
+  return new Promise(r => setTimeout(() => {
+    const line = document.createElement('div');
+    line.className = 'line'; line.textContent = msg;
+    bootLog.appendChild(line);
+    bootLog.scrollTop = bootLog.scrollHeight;
+    r();
+  }, delay));
+}
+const consoleEl = document.getElementById('console');
+function log(msg, cls = '') {
+  const line = document.createElement('div');
+  line.className = 'console-line ' + cls; line.textContent = msg;
+  consoleEl.appendChild(line);
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+}
+const toastEl = document.getElementById('toast');
+let toastTimer;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+const canvas = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x03060f);
+scene.fog = new THREE.Fog(0x03060f, 400, 1500);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+camera.position.set(280, 220, 280);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 50, 0);
+controls.minDistance = 80;
+controls.maxDistance = 1500;
+
+scene.add(new THREE.AmbientLight(0x4060a0, 0.6));
+const keyLight = new THREE.DirectionalLight(0x80c8ff, 1.0);
+keyLight.position.set(200, 400, 200);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 50; keyLight.shadow.camera.far = 1200;
+keyLight.shadow.camera.left = -400; keyLight.shadow.camera.right = 400;
+keyLight.shadow.camera.top = 400; keyLight.shadow.camera.bottom = -400;
+scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0xb388ff, 0.4);
+fillLight.position.set(-200, 100, -200); scene.add(fillLight);
+const rimLight = new THREE.PointLight(0x00e5ff, 1.5, 800);
+rimLight.position.set(0, 300, -300); scene.add(rimLight);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(2000, 2000),
+  new THREE.MeshStandardMaterial({ color: 0x050a18, roughness: 0.85, metalness: 0.2 })
+);
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+const grid1 = new THREE.GridHelper(2000, 100, 0x00e5ff, 0x0a1f3a);
+grid1.material.opacity = 0.35; grid1.material.transparent = true; scene.add(grid1);
+const grid2 = new THREE.GridHelper(2000, 20, 0x00e5ff, 0x00e5ff);
+grid2.material.opacity = 0.18; grid2.material.transparent = true; scene.add(grid2);
+
+function makeAxis(dir, color) {
+  const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 });
+  const pts = [new THREE.Vector3(0,0.5,0), new THREE.Vector3(dir.x*60, 0.5+dir.y*60, dir.z*60)];
+  return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat);
+}
+scene.add(makeAxis(new THREE.Vector3(1,0,0), 0xff5577));
+scene.add(makeAxis(new THREE.Vector3(0,1,0), 0x5cffae));
+scene.add(makeAxis(new THREE.Vector3(0,0,-1), 0x00e5ff));
+
+const originMarker = new THREE.Mesh(
+  new THREE.RingGeometry(8, 12, 32),
+  new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+);
+originMarker.rotation.x = -Math.PI / 2; originMarker.position.y = 0.5; scene.add(originMarker);
+
+const dotGeo = new THREE.SphereGeometry(1.5, 8, 8);
+const dotMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.4 });
+for (let i = -300; i <= 300; i += 50) {
+  if (i === 0) continue;
+  const dx = new THREE.Mesh(dotGeo, dotMat); dx.position.set(i, 1, 0); scene.add(dx);
+  const dz = new THREE.Mesh(dotGeo, dotMat); dz.position.set(0, 1, i); scene.add(dz);
+}
+
+const drone = new THREE.Group();
+scene.add(drone);
+function buildDrone() {
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(14, 4, 14),
+    new THREE.MeshStandardMaterial({ color: 0xf5f5f7, roughness: 0.4, metalness: 0.3 })
+  );
+  body.castShadow = true; drone.add(body);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(2.2, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.2, metalness: 0.7 })
+  );
+  dome.position.y = 2; drone.add(dome);
+  const cam = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.2, 1.2, 1.2, 16),
+    new THREE.MeshStandardMaterial({ color: 0x111122, roughness: 0.1, metalness: 0.9, emissive: 0x00e5ff, emissiveIntensity: 0.3 })
+  );
+  cam.rotation.x = Math.PI / 2; cam.position.set(0, 0, -7); drone.add(cam);
+  const headGeo = new THREE.ConeGeometry(2, 4, 4);
+  const headMat = new THREE.MeshBasicMaterial({ color: 0x5cffae });
+  const heading = new THREE.Mesh(headGeo, headMat);
+  heading.rotation.x = -Math.PI / 2; heading.position.set(0, 4, -4); drone.add(heading);
+  const armPositions = [[10,0,10],[-10,0,10],[10,0,-10],[-10,0,-10]];
+  const propGroup = [];
+  armPositions.forEach(([x, , z]) => {
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 1.5, 2),
+      new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.5, metalness: 0.5 })
+    );
+    arm.position.set(x * 0.65, 0, z * 0.65); drone.add(arm);
+    const motor = new THREE.Mesh(
+      new THREE.CylinderGeometry(2, 2, 3, 12),
+      new THREE.MeshStandardMaterial({ color: 0x111118, roughness: 0.3, metalness: 0.8 })
+    );
+    motor.position.set(x, 1.5, z); drone.add(motor);
+    const propMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.35,
+      side: THREE.DoubleSide, emissive: 0x00e5ff, emissiveIntensity: 0.1
+    });
+    const prop = new THREE.Group();
+    prop.add(new THREE.Mesh(new THREE.BoxGeometry(11, 0.3, 1.4), propMat));
+    prop.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, 11), propMat));
+    prop.position.set(x, 3.2, z); drone.add(prop);
+    propGroup.push(prop);
+  });
+  const led = new THREE.Mesh(
+    new THREE.TorusGeometry(5, 0.5, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.8 })
+  );
+  led.rotation.x = Math.PI / 2; led.position.y = -2.1; drone.add(led);
+  return { propGroup, led };
+}
+const { propGroup, led: droneLed } = buildDrone();
+drone.position.y = 0.5;
+
+const trailMat = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.7 });
+const trailPoints = [];
+let trailLine = null;
+function rebuildTrail() {
+  if (trailLine) { scene.remove(trailLine); trailLine.geometry.dispose(); }
+  if (trailPoints.length < 2) return;
+  trailLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(trailPoints), trailMat);
+  scene.add(trailLine);
+}
+function pushTrail() {
+  const p = drone.position.clone();
+  if (trailPoints.length === 0 || trailPoints[trailPoints.length - 1].distanceTo(p) > 1.5) {
+    trailPoints.push(p); rebuildTrail();
+  }
+}
+function clearTrail() {
+  trailPoints.length = 0;
+  if (trailLine) { scene.remove(trailLine); trailLine.geometry.dispose(); trailLine = null; }
+}
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+}
+new ResizeObserver(resize).observe(canvas);
+
+document.querySelectorAll('.view-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const v = btn.dataset.view;
+    followCam = false;
+    if (v === 'iso')   { camera.position.set(280, 220, 280); }
+    if (v === 'top')   { camera.position.set(0, 500, 0.1); }
+    if (v === 'front') { camera.position.set(0, 100, 350); }
+    if (v === 'side')  { camera.position.set(350, 100, 0); }
+    if (v === 'follow'){ followCam = true; }
+    document.querySelector('#pane-viewport .pane-title em').textContent = v;
+  });
+});
+document.getElementById('btn-reset-view').addEventListener('click', () => {
+  camera.position.set(280, 220, 280);
+  controls.target.set(0, 50, 0);
+  followCam = false;
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === 'iso'));
+  document.querySelector('#pane-viewport .pane-title em').textContent = 'iso';
+});
+
+let lastT = performance.now();
+let frameCount = 0; let lastFpsT = lastT;
+const fpsEl = document.getElementById('stat-fps');
+const propsSpinSpeed = { value: 0 };
+
+function animate(t) {
+  requestAnimationFrame(animate);
+  const dt = (t - lastT) / 1000; lastT = t;
+  propGroup.forEach((p, i) => {
+    p.rotation.y += (i % 2 === 0 ? 1 : -1) * propsSpinSpeed.value * dt;
+  });
+  const pulse = 0.5 + 0.5 * Math.sin(t * 0.005);
+  droneLed.material.opacity = 0.4 + pulse * 0.5;
+  originMarker.material.opacity = 0.4 + 0.3 * Math.sin(t * 0.002);
+  originMarker.scale.setScalar(1 + 0.05 * Math.sin(t * 0.002));
+  if (followCam) {
+    controls.target.lerp(drone.position, 0.08);
+    const offset = new THREE.Vector3(120, 80, 120);
+    camera.position.lerp(drone.position.clone().add(offset), 0.05);
+  }
+  if (logical.airborne) {
+    logical.flightTimeAccum += dt;
+    const decayed = Math.max(0, 100 - (logical.flightTimeAccum / 7.8));
+    logical.battery = Math.round(decayed);
+  }
+  controls.update(); resize();
+  renderer.render(scene, camera);
+  frameCount++;
+  if (t - lastFpsT > 500) {
+    fpsEl.textContent = Math.round(frameCount * 1000 / (t - lastFpsT));
+    frameCount = 0; lastFpsT = t;
+  }
+  document.getElementById('stat-battery').textContent = logical.battery + '%';
+  const batEl = document.getElementById('stat-battery');
+  batEl.className = ''; if (logical.battery < 20) batEl.className = 'crit';
+  else if (logical.battery < 40) batEl.className = 'warn';
+  document.getElementById('hud-time').textContent = Math.round(logical.flightTimeAccum);
+}
+requestAnimationFrame(animate);
+
+const commandQueue = [];
+let isPlaying = false;
+let stopRequested = false;
+let isAirborne = false;
+
+function updateHud() {
+  const x = Math.round(drone.position.x);
+  const z = -Math.round(drone.position.z);
+  const y = Math.round(drone.position.y);
+  document.getElementById('hud-pos').textContent = `${x}, ${z}, ${y}`;
+  document.getElementById('hud-alt').textContent = y;
+  document.getElementById('hud-queue').textContent = commandQueue.length;
+  let yaw = THREE.MathUtils.radToDeg(drone.rotation.y);
+  yaw = ((yaw % 360) + 360) % 360;
+  document.getElementById('hud-heading').textContent = `${Math.round(yaw)}°`;
+  const fs = document.getElementById('flight-status');
+  if (isAirborne) { fs.textContent = 'AIRBORNE'; fs.parentElement.classList.add('armed'); }
+  else { fs.textContent = 'GROUNDED'; fs.parentElement.classList.remove('armed'); }
+}
+function setAction(text) { document.getElementById('hud-action').textContent = text; }
+function setStatus(text) { document.getElementById('status-text').textContent = text; }
+
+const easeInOut = t => t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function animatePath(targetGetter, durationSec, label) {
+  setAction(label);
+  const start = drone.position.clone();
+  const target = targetGetter(start);
+  const duration = Math.max(0.25, durationSec) * 1000 / speedMul;
+  propsSpinSpeed.value = 40;
+  const t0 = performance.now();
+  while (true) {
+    if (stopRequested) { propsSpinSpeed.value = isAirborne ? 8 : 0; return; }
+    const elapsed = performance.now() - t0;
+    const t = Math.min(1, elapsed / duration);
+    const e = easeInOut(t);
+    drone.position.set(
+      start.x + (target.x - start.x) * e,
+      start.y + (target.y - start.y) * e,
+      start.z + (target.z - start.z) * e,
+    );
+    pushTrail(); updateHud();
+    if (t >= 1) break;
+    await sleep(16);
+  }
+  propsSpinSpeed.value = isAirborne ? 8 : 0;
+  setAction('IDLE');
+}
+
+async function animateCurve(p0, p1, p2, durationSec, label) {
+  setAction(label);
+  const duration = Math.max(0.4, durationSec) * 1000 / speedMul;
+  propsSpinSpeed.value = 40;
+  const t0 = performance.now();
+  while (true) {
+    if (stopRequested) { propsSpinSpeed.value = isAirborne ? 8 : 0; return; }
+    const elapsed = performance.now() - t0;
+    const t = Math.min(1, elapsed / duration);
+    const e = easeInOut(t);
+    const u = 1 - e;
+    drone.position.set(
+      u*u*p0.x + 2*u*e*p1.x + e*e*p2.x,
+      u*u*p0.y + 2*u*e*p1.y + e*e*p2.y,
+      u*u*p0.z + 2*u*e*p1.z + e*e*p2.z,
+    );
+    pushTrail(); updateHud();
+    if (t >= 1) break;
+    await sleep(16);
+  }
+  propsSpinSpeed.value = isAirborne ? 8 : 0;
+  setAction('IDLE');
+}
+
+async function animateRotation(deltaRad, durationSec, label) {
+  setAction(label);
+  const start = drone.rotation.y;
+  const duration = Math.max(0.25, durationSec) * 1000 / speedMul;
+  propsSpinSpeed.value = 25;
+  const t0 = performance.now();
+  while (true) {
+    if (stopRequested) { propsSpinSpeed.value = isAirborne ? 8 : 0; return; }
+    const elapsed = performance.now() - t0;
+    const t = Math.min(1, elapsed / duration);
+    const e = easeInOut(t);
+    drone.rotation.y = start + deltaRad * e;
+    updateHud();
+    if (t >= 1) break;
+    await sleep(16);
+  }
+  propsSpinSpeed.value = isAirborne ? 8 : 0;
+  setAction('IDLE');
+}
+
+async function animateFlip(axis, label) {
+  if (!isAirborne) { log('Cannot flip — drone is grounded. Call takeoff() first.', 'warn'); return; }
+  setAction(label);
+  const duration = FLIP_DURATION * 1000 / speedMul;
+  const startRot = drone.rotation.clone();
+  propsSpinSpeed.value = 60;
+  const t0 = performance.now();
+  while (true) {
+    if (stopRequested) { propsSpinSpeed.value = 8; return; }
+    const elapsed = performance.now() - t0;
+    const t = Math.min(1, elapsed / duration);
+    const e = easeInOut(t);
+    const angle = e * Math.PI * 2;
+    if (axis === 'x') drone.rotation.x = startRot.x + angle;
+    if (axis === '-x') drone.rotation.x = startRot.x - angle;
+    if (axis === 'z') drone.rotation.z = startRot.z + angle;
+    if (axis === '-z') drone.rotation.z = startRot.z - angle;
+    if (t >= 1) { drone.rotation.x = startRot.x; drone.rotation.z = startRot.z; break; }
+    await sleep(16);
+  }
+  propsSpinSpeed.value = 8;
+  setAction('IDLE');
+}
+
+function toCm(d, unit) {
+  if (unit === 'in' || unit === 'inch' || unit === 'inches') return d * CM_PER_INCH;
+  return d;
+}
+
+const cmdsDB = {
+  async takeoff() {
+    if (isAirborne) { log('Already airborne.', 'warn'); return; }
+    log('takeoff()', 'cmd'); isAirborne = true; propsSpinSpeed.value = 8;
+    await animatePath(p => new THREE.Vector3(p.x, TAKEOFF_ALT, p.z), TAKEOFF_ALT / DEFAULT_SPEED, 'TAKEOFF');
+    log('takeoff complete · alt 100cm', 'ok');
+  },
+  async land() {
+    if (!isAirborne) { log('Already on the ground.', 'warn'); return; }
+    log('land()', 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, 0.5, p.z), drone.position.y / DEFAULT_SPEED, 'LAND');
+    isAirborne = false; propsSpinSpeed.value = 0; log('landed safely', 'ok');
+  },
+  async fly_forward(d, unit) {
+    const cm = toCm(d, unit); log(`fly_forward(${d}, '${unit}')`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, p.y, p.z - cm), cm / DEFAULT_SPEED, `FORWARD ${Math.round(cm)}cm`);
+  },
+  async fly_backward(d, unit) {
+    const cm = toCm(d, unit); log(`fly_backward(${d}, '${unit}')`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, p.y, p.z + cm), cm / DEFAULT_SPEED, `BACKWARD ${Math.round(cm)}cm`);
+  },
+  async fly_left(d, unit) {
+    const cm = toCm(d, unit); log(`fly_left(${d}, '${unit}')`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x - cm, p.y, p.z), cm / DEFAULT_SPEED, `LEFT ${Math.round(cm)}cm`);
+  },
+  async fly_right(d, unit) {
+    const cm = toCm(d, unit); log(`fly_right(${d}, '${unit}')`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x + cm, p.y, p.z), cm / DEFAULT_SPEED, `RIGHT ${Math.round(cm)}cm`);
+  },
+  async fly_up(d, unit) {
+    const cm = toCm(d, unit); log(`fly_up(${d}, '${unit}')`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, p.y + cm, p.z), cm / DEFAULT_SPEED, `UP ${Math.round(cm)}cm`);
+  },
+  async fly_down(d, unit) {
+    const cm = toCm(d, unit); log(`fly_down(${d}, '${unit}')`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, Math.max(0.5, p.y - cm), p.z), cm / DEFAULT_SPEED, `DOWN ${Math.round(cm)}cm`);
+  },
+  async fly_to_xyz(x, y, z, unit) {
+    const cx = toCm(x, unit), cy = toCm(y, unit), cz = toCm(z, unit);
+    log(`fly_to_xyz(${x}, ${y}, ${z}, '${unit}')`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x + cx, p.y + cz, p.z - cy),
+                      Math.hypot(cx, cy, cz) / DEFAULT_SPEED, `XYZ +(${x},${y},${z})`);
+  },
+  async fly_curve(x1, y1, z1, x2, y2, z2, unit) {
+    const c1 = [toCm(x1, unit), toCm(y1, unit), toCm(z1, unit)];
+    const c2 = [toCm(x2, unit), toCm(y2, unit), toCm(z2, unit)];
+    log(`fly_curve(${x1},${y1},${z1}, ${x2},${y2},${z2}, '${unit}')`, 'cmd');
+    const p0 = drone.position.clone();
+    const p1 = new THREE.Vector3(p0.x + c1[0], p0.y + c1[2], p0.z - c1[1]);
+    const p2 = new THREE.Vector3(p0.x + c2[0], p0.y + c2[2], p0.z - c2[1]);
+    const dist = p0.distanceTo(p1) + p1.distanceTo(p2);
+    await animateCurve(p0, p1, p2, dist / DEFAULT_SPEED, 'CURVE');
+  },
+  async flip_forward()  { log('flip_forward()',  'cmd'); await animateFlip('-x', 'FLIP FORWARD');  },
+  async flip_backward() { log('flip_backward()', 'cmd'); await animateFlip('x',  'FLIP BACKWARD'); },
+  async flip_left()     { log('flip_left()',     'cmd'); await animateFlip('-z', 'FLIP LEFT');     },
+  async flip_right()    { log('flip_right()',    'cmd'); await animateFlip('z',  'FLIP RIGHT');    },
+  async hover(seconds) {
+    log(`hover(${seconds})`, 'cmd'); setAction(`HOVER ${seconds}s`);
+    const t0 = performance.now();
+    while (performance.now() - t0 < seconds * 1000 / speedMul) {
+      if (stopRequested) return;
+      await sleep(50);
+    }
+    setAction('IDLE');
+  },
+};
+
+const cmdsDJI = {
+  async connect() {
+    log('Tello().connect()', 'cmd'); setAction('CONNECT');
+    await sleep(400 / speedMul);
+    log('connected (sim) — battery: ' + logical.battery + '%', 'ok'); setAction('IDLE');
+  },
+  async end() {
+    log('tello.end()', 'cmd');
+    if (isAirborne) await cmdsDJI.land();
+    log('session ended', 'ok');
+  },
+  async takeoff() {
+    if (isAirborne) { log('Already airborne.', 'warn'); return; }
+    log('tello.takeoff()', 'cmd'); isAirborne = true; propsSpinSpeed.value = 8;
+    await animatePath(p => new THREE.Vector3(p.x, TAKEOFF_ALT, p.z), TAKEOFF_ALT / DEFAULT_SPEED, 'TAKEOFF');
+    log('takeoff complete · alt 100cm', 'ok');
+  },
+  async land() {
+    if (!isAirborne) { log('Already on the ground.', 'warn'); return; }
+    log('tello.land()', 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, 0.5, p.z), drone.position.y / DEFAULT_SPEED, 'LAND');
+    isAirborne = false; propsSpinSpeed.value = 0; log('landed safely', 'ok');
+  },
+  async emergency() {
+    log('tello.emergency() — MOTORS OFF', 'warn'); setAction('EMERGENCY');
+    propsSpinSpeed.value = 0; drone.position.y = 0.5; isAirborne = false;
+    pushTrail(); updateHud(); await sleep(300); setAction('IDLE');
+    log('motors stopped — drone on ground', 'ok');
+  },
+  async move_forward(x_cm, speed) {
+    log(`tello.move_forward(${x_cm})`, 'cmd');
+    const yaw = drone.rotation.y;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const target = drone.position.clone().add(fwd.multiplyScalar(x_cm));
+    await animatePath(() => target, x_cm / speed, `FORWARD ${x_cm}cm`);
+  },
+  async move_back(x_cm, speed) {
+    log(`tello.move_back(${x_cm})`, 'cmd');
+    const yaw = drone.rotation.y;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const target = drone.position.clone().add(fwd.multiplyScalar(-x_cm));
+    await animatePath(() => target, x_cm / speed, `BACK ${x_cm}cm`);
+  },
+  async move_left(x_cm, speed) {
+    log(`tello.move_left(${x_cm})`, 'cmd');
+    const yaw = drone.rotation.y;
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const target = drone.position.clone().add(right.multiplyScalar(-x_cm));
+    await animatePath(() => target, x_cm / speed, `LEFT ${x_cm}cm`);
+  },
+  async move_right(x_cm, speed) {
+    log(`tello.move_right(${x_cm})`, 'cmd');
+    const yaw = drone.rotation.y;
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const target = drone.position.clone().add(right.multiplyScalar(x_cm));
+    await animatePath(() => target, x_cm / speed, `RIGHT ${x_cm}cm`);
+  },
+  async move_up(x_cm, speed) {
+    log(`tello.move_up(${x_cm})`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, p.y + x_cm, p.z), x_cm / speed, `UP ${x_cm}cm`);
+  },
+  async move_down(x_cm, speed) {
+    log(`tello.move_down(${x_cm})`, 'cmd');
+    await animatePath(p => new THREE.Vector3(p.x, Math.max(0.5, p.y - x_cm), p.z), x_cm / speed, `DOWN ${x_cm}cm`);
+  },
+  async rotate_clockwise(deg) {
+    log(`tello.rotate_clockwise(${deg})`, 'cmd');
+    await animateRotation(-deg * Math.PI / 180, deg / ROTATE_DEG_PER_SEC, `CW ${deg}°`);
+  },
+  async rotate_counter_clockwise(deg) {
+    log(`tello.rotate_counter_clockwise(${deg})`, 'cmd');
+    await animateRotation(deg * Math.PI / 180, deg / ROTATE_DEG_PER_SEC, `CCW ${deg}°`);
+  },
+  async go_xyz_speed(x, y, z, speed) {
+    log(`tello.go_xyz_speed(${x}, ${y}, ${z}, ${speed})`, 'cmd');
+    const yaw = drone.rotation.y;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const left = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
+    const up = new THREE.Vector3(0, 1, 0);
+    const delta = fwd.multiplyScalar(x).add(left.multiplyScalar(y)).add(up.multiplyScalar(z));
+    const target = drone.position.clone().add(delta);
+    await animatePath(() => target, delta.length() / speed, `GO (${x},${y},${z})`);
+  },
+  async curve_xyz_speed(x1, y1, z1, x2, y2, z2, speed) {
+    log(`tello.curve_xyz_speed(${x1},${y1},${z1}, ${x2},${y2},${z2}, ${speed})`, 'cmd');
+    const yaw = drone.rotation.y;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const left = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
+    const up = new THREE.Vector3(0, 1, 0);
+    const p0 = drone.position.clone();
+    const p1 = p0.clone().add(fwd.clone().multiplyScalar(x1)).add(left.clone().multiplyScalar(y1)).add(up.clone().multiplyScalar(z1));
+    const p2 = p0.clone().add(fwd.clone().multiplyScalar(x2)).add(left.clone().multiplyScalar(y2)).add(up.clone().multiplyScalar(z2));
+    await animateCurve(p0, p1, p2, (p0.distanceTo(p1) + p1.distanceTo(p2)) / speed, 'CURVE');
+  },
+  async flip_forward()  { log('tello.flip_forward()',  'cmd'); await animateFlip('-x', 'FLIP FORWARD');  },
+  async flip_back()     { log('tello.flip_back()',     'cmd'); await animateFlip('x',  'FLIP BACK');     },
+  async flip_left()     { log('tello.flip_left()',     'cmd'); await animateFlip('-z', 'FLIP LEFT');     },
+  async flip_right()    { log('tello.flip_right()',    'cmd'); await animateFlip('z',  'FLIP RIGHT');    },
+};
+
+const allCmds = { ...cmdsDB, ...cmdsDJI };
+
+function enqueue(name, args) {
+  commandQueue.push({ name, args });
+  updateHud();
+  if (!isPlaying) runQueue();
+}
+
+async function runQueue() {
+  if (isPlaying) return;
+  isPlaying = true; setStatus('FLYING');
+  document.getElementById('btn-stop').disabled = false;
+  while (commandQueue.length > 0) {
+    if (stopRequested) break;
+    const { name, args } = commandQueue.shift();
+    updateHud();
+    try { await allCmds[name](...args); }
+    catch (e) { log(`Error in ${name}: ${e.message}`, 'err'); }
+  }
+  isPlaying = false; stopRequested = false;
+  document.getElementById('btn-stop').disabled = true;
+  setStatus('READY'); setAction('IDLE'); updateHud();
+}
+
+function updateLogicalForCmd(name, args) {
+  if (name === 'takeoff') {
+    if (!logical.airborne) { logical.airborne = true; logical.takeoffEpoch = performance.now(); logical.flightTimeAccum = 0; logical.pos.y = TAKEOFF_ALT; }
+  } else if (name === 'land' || name === 'emergency') {
+    if (logical.airborne) { logical.airborne = false; logical.pos.y = 0.5; }
+  }
+  else if (name === 'fly_forward')  logical.pos.z -= toCm(args[0], args[1]);
+  else if (name === 'fly_backward') logical.pos.z += toCm(args[0], args[1]);
+  else if (name === 'fly_left')     logical.pos.x -= toCm(args[0], args[1]);
+  else if (name === 'fly_right')    logical.pos.x += toCm(args[0], args[1]);
+  else if (name === 'fly_up')       logical.pos.y += toCm(args[0], args[1]);
+  else if (name === 'fly_down')     logical.pos.y = Math.max(0.5, logical.pos.y - toCm(args[0], args[1]));
+  else if (name === 'fly_to_xyz')   { logical.pos.x += toCm(args[0], args[3]); logical.pos.z -= toCm(args[1], args[3]); logical.pos.y += toCm(args[2], args[3]); }
+  else if (name === 'move_forward') { const f = logicalForwardVec().multiplyScalar(args[0]); logical.pos.add(f); }
+  else if (name === 'move_back')    { const f = logicalForwardVec().multiplyScalar(-args[0]); logical.pos.add(f); }
+  else if (name === 'move_left')    { const r = logicalRightVec().multiplyScalar(-args[0]); logical.pos.add(r); }
+  else if (name === 'move_right')   { const r = logicalRightVec().multiplyScalar(args[0]); logical.pos.add(r); }
+  else if (name === 'move_up')   logical.pos.y += args[0];
+  else if (name === 'move_down') logical.pos.y = Math.max(0.5, logical.pos.y - args[0]);
+  else if (name === 'rotate_clockwise')         logical.yaw -= args[0] * Math.PI / 180;
+  else if (name === 'rotate_counter_clockwise') logical.yaw += args[0] * Math.PI / 180;
+  else if (name === 'go_xyz_speed') {
+    const yaw = logical.yaw;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const left = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
+    logical.pos.add(fwd.multiplyScalar(args[0])).add(left.multiplyScalar(args[1])).add(new THREE.Vector3(0, args[2], 0));
+  }
+}
+
+function emit(name, args) {
+  updateLogicalForCmd(name, args);
+  enqueue(name, args);
+}
+
+window.__droneBridge = {
+  takeoff:       () => emit('takeoff', []),
+  land:          () => emit('land', []),
+  fly_forward:   (d, u) => emit('fly_forward',  [d, u || 'cm']),
+  fly_backward:  (d, u) => emit('fly_backward', [d, u || 'cm']),
+  fly_left:      (d, u) => emit('fly_left',     [d, u || 'cm']),
+  fly_right:     (d, u) => emit('fly_right',    [d, u || 'cm']),
+  fly_up:        (d, u) => emit('fly_up',       [d, u || 'cm']),
+  fly_down:      (d, u) => emit('fly_down',     [d, u || 'cm']),
+  fly_to_xyz:    (x, y, z, u) => emit('fly_to_xyz', [x, y, z, u || 'cm']),
+  fly_curve:     (x1,y1,z1,x2,y2,z2,u) => emit('fly_curve', [x1,y1,z1,x2,y2,z2, u || 'cm']),
+  flip_forward:  () => emit('flip_forward', []),
+  flip_backward: () => emit('flip_backward', []),
+  flip_left:     () => emit('flip_left', []),
+  flip_right:    () => emit('flip_right', []),
+  hover:         (s) => emit('hover', [s || 1]),
+  dji_connect:    () => emit('connect', []),
+  dji_end:        () => emit('end', []),
+  dji_takeoff:    () => emit('takeoff', []),
+  dji_land:       () => emit('land', []),
+  dji_emergency:  () => emit('emergency', []),
+  dji_move_forward: (x) => emit('move_forward', [x, logical.speedSetting]),
+  dji_move_back:    (x) => emit('move_back',    [x, logical.speedSetting]),
+  dji_move_left:    (x) => emit('move_left',    [x, logical.speedSetting]),
+  dji_move_right:   (x) => emit('move_right',   [x, logical.speedSetting]),
+  dji_move_up:      (x) => emit('move_up',      [x, logical.speedSetting]),
+  dji_move_down:    (x) => emit('move_down',    [x, logical.speedSetting]),
+  dji_rotate_cw:    (x) => emit('rotate_clockwise',         [x]),
+  dji_rotate_ccw:   (x) => emit('rotate_counter_clockwise', [x]),
+  dji_go_xyz_speed: (x, y, z, s) => emit('go_xyz_speed',    [x, y, z, s]),
+  dji_curve_xyz_speed: (x1,y1,z1,x2,y2,z2,s) => emit('curve_xyz_speed', [x1,y1,z1,x2,y2,z2,s]),
+  dji_flip_forward: () => emit('flip_forward', []),
+  dji_flip_back:    () => emit('flip_back',    []),
+  dji_flip_left:    () => emit('flip_left',    []),
+  dji_flip_right:   () => emit('flip_right',   []),
+  dji_set_speed:    (x) => { logical.speedSetting = Math.max(10, Math.min(100, x)); log(`set_speed(${x}) — sim speed = ${logical.speedSetting} cm/s`, 'cmd'); },
+  dji_get_battery:   () => Math.round(logical.battery),
+  dji_get_height:    () => Math.round(logical.pos.y),
+  dji_get_temperature: () => logical.temperature + Math.round(Math.random() * 4 - 2),
+  dji_get_yaw: () => {
+    let d = THREE.MathUtils.radToDeg(logical.yaw);
+    d = Math.round(((d % 360) + 360) % 360);
+    if (d > 180) d -= 360;
+    return d;
+  },
+  dji_get_pitch: () => 0, dji_get_roll: () => 0,
+  dji_get_speed_x: () => 0, dji_get_speed_y: () => 0, dji_get_speed_z: () => 0,
+  dji_get_acceleration_x: () => 0, dji_get_acceleration_y: () => 0, dji_get_acceleration_z: () => 1000,
+  dji_get_distance_tof: () => Math.max(10, Math.round(logical.pos.y)),
+  dji_get_barometer:    () => Math.round(logical.pos.y * 10),
+  dji_get_flight_time:  () => Math.round(logical.flightTimeAccum),
+  dji_query_sdk_version: () => '20',
+  dji_query_serial_number: () => 'SIMULATOR',
+  print: (msg) => log(String(msg), 'print'),
+
+  // ── input() bridge ───────────────────────────────────────────
+  // Called by the Python input() override below.
+  // Logs the prompt + user answer to the console pane,
+  // then returns the raw string to Python.
+  prompt_input: (promptStr) => {
+    const answer = window.prompt(promptStr || '');
+    const val = (answer === null) ? '' : answer;
+    // Echo to console so students can see what was entered
+    log((promptStr ? promptStr + ' ' : '') + val, 'input-echo');
+    return val;
+  },
+};
+
+// ════════════════════════════════════════════════════════════════
+// SAMPLES
+// ════════════════════════════════════════════════════════════════
+const SAMPLES = {
+  droneblocks: {
+    input_demo: {
+      label: '★ Input Demo (user values)',
+      code: `# input() demo — shows how to take user values before flying.
+# The simulator pops up a dialog box for each input() call.
+from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+
+x = int(input("Enter the height of the drone in cm: "))
+y = int(input("Enter how far to fly (cm): "))
+z = int(input("Enter how many times to fly: "))
+
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    drone.fly_up(x, 'cm')
+    for i in range(0, z):
+        drone.fly_forward(y, 'cm')
+        drone.fly_backward(y, 'cm')
+        print("Repetition", i + 1, "complete")
+    drone.land()
+`,
+    },
+    square: {
+      label: 'Square Pattern',
+      code: `# Square pattern — the same code runs on a real Tello drone.
+from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+
+distance = 40
+
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    drone.fly_forward(distance, 'in')
+    drone.fly_left(distance, 'in')
+    drone.fly_backward(distance, 'in')
+    drone.fly_right(distance, 'in')
+    drone.flip_backward()
+    drone.land()
+`,
+    },
+    staircase: {
+      label: 'Staircase',
+      code: `# Staircase: forward then up, repeated four times.
+from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+
+step = 30
+
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    for i in range(4):
+        drone.fly_forward(step, 'cm')
+        drone.fly_up(step, 'cm')
+        print("step", i + 1, "complete")
+    drone.land()
+`,
+    },
+    curve: {
+      label: 'Curve Demo',
+      code: `# Curve demo using fly_curve.
+from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    drone.fly_curve(50, 50, 0,  100, 0, 0,  'in')
+    drone.land()
+`,
+    },
+    flips: {
+      label: 'All Flips',
+      code: `# Demonstrate all four flip directions.
+from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    drone.fly_up(50, 'cm')
+    drone.flip_forward()
+    drone.flip_backward()
+    drone.flip_left()
+    drone.flip_right()
+    drone.land()
+`,
+    },
+    loop: {
+      label: 'Pentagon (loop)',
+      code: `# Pentagon flight using a for loop.
+import math
+from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+
+radius = 60
+sides = 5
+
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    for i in range(sides):
+        a0 = (2 * math.pi / sides) * i
+        a1 = (2 * math.pi / sides) * (i + 1)
+        dx = round(radius * (math.cos(a1) - math.cos(a0)))
+        dy = round(radius * (math.sin(a1) - math.sin(a0)))
+        drone.fly_to_xyz(dx, dy, 0, 'cm')
+    drone.land()
+`,
+    },
+    figure8: {
+      label: 'Figure-8',
+      code: `# Figure-8 built from four quadrant curves, flown twice.
+from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    for _ in range(2):
+        drone.fly_curve( 50,  50, 0,  100, 0, 0, 'cm')
+        drone.fly_curve( 50, -50, 0,    0, 0, 0, 'cm')
+        drone.fly_curve(-50, -50, 0, -100, 0, 0, 'cm')
+        drone.fly_curve(-50,  50, 0,    0, 0, 0, 'cm')
+    drone.land()
+`,
+    },
+  },
+
+  djitellopy: {
+    starter: {
+      label: '★ Starter (connect + battery + takeoff)',
+      code: `# djitellopy starter — Lesson 2.
+from djitellopy import Tello
+
+tello = Tello()
+tello.connect()
+
+print("Battery:", tello.get_battery(), "%")
+print("Temperature:", tello.get_temperature(), "degrees C")
+
+tello.takeoff()
+print("Height after takeoff:", tello.get_height(), "cm")
+
+tello.land()
+tello.end()
+`,
+    },
+    square: {
+      label: 'Square (move_*)',
+      code: `# Square pattern using move_* commands.
+from djitellopy import Tello
+
+tello = Tello()
+tello.connect()
+tello.takeoff()
+
+distance = 80
+
+tello.move_forward(distance)
+tello.move_left(distance)
+tello.move_back(distance)
+tello.move_right(distance)
+
+tello.land()
+tello.end()
+`,
+    },
+    rotate: {
+      label: 'Rotation (square via rotate)',
+      code: `# Square pattern built from rotation.
+from djitellopy import Tello
+
+tello = Tello()
+tello.connect()
+tello.takeoff()
+
+for side in range(4):
+    tello.move_forward(80)
+    tello.rotate_clockwise(90)
+    print("side", side + 1, "complete · yaw is now", tello.get_yaw(), "deg")
+
+tello.land()
+tello.end()
+`,
+    },
+    sensors: {
+      label: 'Sensor Reading',
+      code: `# Read multiple Tello sensors before, during, and after flight.
+from djitellopy import Tello
+
+tello = Tello()
+tello.connect()
+
+print("--- Pre-flight ---")
+print("Battery:    ", tello.get_battery(), "%")
+print("Temperature:", tello.get_temperature(), "deg C")
+
+tello.takeoff()
+tello.move_up(50)
+
+print("--- Mid-flight ---")
+print("Height:      ", tello.get_height(), "cm")
+print("Yaw:         ", tello.get_yaw(), "deg")
+print("Flight time: ", tello.get_flight_time(), "s")
+
+tello.land()
+tello.end()
+`,
+    },
+    go_xyz: {
+      label: 'go_xyz_speed (3D move)',
+      code: `# go_xyz_speed flies to a point in the drone's local frame.
+from djitellopy import Tello
+
+tello = Tello()
+tello.connect()
+tello.takeoff()
+
+tello.go_xyz_speed(100, 80, 60, 60)
+tello.go_xyz_speed(-100, -80, -60, 60)
+
+tello.land()
+tello.end()
+`,
+    },
+    spiral: {
+      label: 'Vertical Spiral',
+      code: `# Vertical spiral — walk around a circle while climbing.
+from djitellopy import Tello
+
+tello = Tello()
+tello.connect()
+tello.takeoff()
+tello.set_speed(50)
+
+for _ in range(8):
+    tello.move_forward(40)
+    tello.rotate_clockwise(45)
+    tello.move_up(20)
+
+tello.land()
+tello.end()
+`,
+    },
+    feedback: {
+      label: 'Sensor-driven Climb',
+      code: `# Climb until the drone reaches a target height.
+from djitellopy import Tello
+
+tello = Tello()
+tello.connect()
+tello.takeoff()
+
+target_cm = 200
+
+while tello.get_height() < target_cm:
+    tello.move_up(20)
+    print("Height:", tello.get_height(), "cm")
+
+print("Target altitude reached.")
+tello.move_forward(100)
+tello.land()
+tello.end()
+`,
+    },
+  },
+};
+
+// ════════════════════════════════════════════════════════════════
+// REFERENCE
+// ════════════════════════════════════════════════════════════════
+const REFERENCE = {
+  droneblocks: [
+    { section: 'Setup', items: [
+      { code: "from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager", desc: "Import the context manager." },
+      { code: "with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:", desc: "Open a flight session." },
+    ]},
+    { section: 'User Input', items: [
+      { code: "x = int(input('Enter height in cm: '))", desc: "Ask for a number. A dialog appears. Works in simulator and real Python." },
+      { code: "name = input('Your name: ')", desc: "Ask for text input. Always returns a string." },
+    ]},
+    { section: 'Take-off & Land', items: [
+      { code: "drone.takeoff()", desc: "Lift off to ~100 cm." },
+      { code: "drone.land()",    desc: "Descend to the floor." },
+    ]},
+    { section: 'Linear Flight', items: [
+      { code: "drone.fly_forward(40, 'in')",  desc: "Move forward. Unit: 'in' or 'cm'." },
+      { code: "drone.fly_backward(40, 'cm')", desc: "Move backward." },
+      { code: "drone.fly_left(40, 'cm')",     desc: "Strafe left." },
+      { code: "drone.fly_right(40, 'cm')",    desc: "Strafe right." },
+      { code: "drone.fly_up(40, 'cm')",       desc: "Climb." },
+      { code: "drone.fly_down(40, 'cm')",     desc: "Descend." },
+    ]},
+    { section: 'Coordinated Flight', items: [
+      { code: "drone.fly_to_xyz(x, y, z, 'cm')",           desc: "Relative move. x=right, y=forward, z=up." },
+      { code: "drone.fly_curve(x1,y1,z1, x2,y2,z2, 'cm')", desc: "Quadratic Bezier curve." },
+    ]},
+    { section: 'Flips', items: [
+      { code: "drone.flip_forward()",  desc: "360° forward flip." },
+      { code: "drone.flip_backward()", desc: "360° backward flip." },
+      { code: "drone.flip_left()",     desc: "360° left flip." },
+      { code: "drone.flip_right()",    desc: "360° right flip." },
+    ]},
+    { section: 'Sim Helpers', items: [
+      { code: "drone.hover(2)", desc: "Pause N seconds." },
+      { code: "print('hello')", desc: "Print to the console pane." },
+    ]},
+  ],
+  djitellopy: [
+    { section: 'Setup & Teardown', items: [
+      { code: "from djitellopy import Tello",  desc: "Import the Tello class." },
+      { code: "tello = Tello()",               desc: "Construct the drone object." },
+      { code: "tello.connect()",               desc: "Enter SDK mode." },
+      { code: "tello.end()",                   desc: "Lands if flying, releases resources." },
+    ]},
+    { section: 'User Input', items: [
+      { code: "x = int(input('Enter distance: '))", desc: "Prompt user for a number. Dialog appears in simulator." },
+      { code: "name = input('Name: ')",             desc: "Prompt user for text." },
+    ]},
+    { section: 'Take-off / Land / Emergency', items: [
+      { code: "tello.takeoff()",   desc: "Auto take-off." },
+      { code: "tello.land()",      desc: "Controlled descent." },
+      { code: "tello.emergency()", desc: "IMMEDIATE motor stop." },
+    ]},
+    { section: 'Linear Movement (20-500 cm)', items: [
+      { code: "tello.move_forward(50)",  desc: "Forward in drone's heading." },
+      { code: "tello.move_back(50)",     desc: "Backward." },
+      { code: "tello.move_left(50)",     desc: "Strafe left." },
+      { code: "tello.move_right(50)",    desc: "Strafe right." },
+      { code: "tello.move_up(50)",       desc: "Climb." },
+      { code: "tello.move_down(50)",     desc: "Descend." },
+    ]},
+    { section: 'Rotation (1-360°)', items: [
+      { code: "tello.rotate_clockwise(90)",         desc: "Yaw right." },
+      { code: "tello.rotate_counter_clockwise(90)", desc: "Yaw left." },
+    ]},
+    { section: 'Sensors', items: [
+      { code: "tello.get_battery()",      desc: "Battery %." },
+      { code: "tello.get_height()",       desc: "Height cm." },
+      { code: "tello.get_temperature()",  desc: "Temp °C." },
+      { code: "tello.get_yaw()",          desc: "Yaw -180..180." },
+      { code: "tello.get_flight_time()",  desc: "Seconds since takeoff." },
+    ]},
+  ],
+};
+
+// ════════════════════════════════════════════════════════════════
+// CODEMIRROR
+// ════════════════════════════════════════════════════════════════
+const cmHost = document.getElementById('cm-host');
+const editorTextarea = document.getElementById('editor');
+editorTextarea.value = `from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
+# Side length of the square (inches)
+distance = 40
+# 'with' opens a flight session and lands automatically if anything goes wrong
+with DroneBlocksSimulatorContextManager(simulator_key=None) as drone:
+    drone.takeoff()
+    # Trace the four sides of a square
+    drone.fly_forward(distance, 'in')
+    drone.fly_left(distance, 'in')
+    drone.fly_backward(distance, 'in')
+    drone.fly_right(distance, 'in')
+    drone.flip_backward()
+    drone.land()
+`;
+
+const cm = CodeMirror.fromTextArea(editorTextarea, {
+  mode: { name: 'python', version: 3 },
+  theme: 'vsc-dark',
+  lineNumbers: true, indentUnit: 4, smartIndent: true, tabSize: 4,
+  indentWithTabs: false, matchBrackets: true, autoCloseBrackets: true,
+  styleActiveLine: true, scrollbarStyle: 'native', lineWrapping: false,
+  extraKeys: {
+    'Tab': cm => { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.replaceSelection('    ', 'end'); },
+    'Shift-Tab': cm => cm.indentSelection('subtract'),
+    'Ctrl-/': cm => cm.toggleComment({ indent: true }),
+    'Cmd-/':  cm => cm.toggleComment({ indent: true }),
+    'Ctrl-Enter': () => document.getElementById('btn-run').click(),
+    'Cmd-Enter':  () => document.getElementById('btn-run').click(),
+  },
+});
+function refreshCm() { setTimeout(() => cm.refresh(), 30); }
+new ResizeObserver(refreshCm).observe(cmHost);
+
+// ════════════════════════════════════════════════════════════════
+// LIBRARY SWITCHER
+// ════════════════════════════════════════════════════════════════
+let activeLib = 'droneblocks';
+const sampleSelect = document.getElementById('sample-select');
+const refEl = document.getElementById('reference');
+
+function rebuildSampleDropdown() {
+  sampleSelect.innerHTML = '<option value="">▾ Load Sample…</option>';
+  Object.entries(SAMPLES[activeLib]).forEach(([key, s]) => {
+    const o = document.createElement('option');
+    o.value = key; o.textContent = s.label;
+    sampleSelect.appendChild(o);
+  });
+}
+
+function rebuildReferencePanel() {
+  refEl.innerHTML = '';
+  REFERENCE[activeLib].forEach(s => {
+    const sec = document.createElement('div');
+    sec.className = 'ref-section';
+    sec.innerHTML = `<h3>${s.section}</h3>`;
+    s.items.forEach(it => {
+      const row = document.createElement('div');
+      row.className = 'ref-cmd';
+      row.innerHTML = `${it.code}<span class="desc">${it.desc}</span>`;
+      row.title = 'Click to insert at cursor';
+      row.addEventListener('click', () => {
+        const insert = (it.code.startsWith('drone.') || it.code.startsWith('tello.') || it.code.startsWith('print(') || it.code.includes('input('))
+          ? '    ' + it.code : it.code;
+        cm.replaceSelection(insert + '\n');
+        cm.focus();
+      });
+      sec.appendChild(row);
+    });
+    refEl.appendChild(sec);
+  });
+}
+
+function setLibrary(lib) {
+  activeLib = lib;
+  document.getElementById('hud-lib').textContent = lib === 'droneblocks' ? 'DroneBlocks' : 'djitellopy';
+  rebuildSampleDropdown();
+  rebuildReferencePanel();
+  const editorContent = cm.getValue();
+  const isPrevSample = Object.values(SAMPLES.droneblocks).some(s => s.code === editorContent) ||
+                       Object.values(SAMPLES.djitellopy).some(s => s.code === editorContent);
+  if (isPrevSample) {
+    const starterKey = lib === 'droneblocks' ? 'square' : 'starter';
+    cm.setValue(SAMPLES[lib][starterKey].code);
+    cm.focus();
+  }
+}
+
+document.querySelectorAll('input[name="lib"]').forEach(r => {
+  r.addEventListener('change', e => { if (e.target.checked) setLibrary(e.target.value); });
+});
+
+sampleSelect.addEventListener('change', (e) => {
+  const v = e.target.value;
+  if (!v) return;
+  const sample = SAMPLES[activeLib] && SAMPLES[activeLib][v];
+  if (!sample) { log(`Sample '${v}' not found.`, 'err'); e.target.value = ''; return; }
+  cm.setValue(sample.code);
+  cm.setCursor({ line: 0, ch: 0 });
+  cm.focus();
+  e.target.value = '';
+  toast(`Loaded sample: ${sample.label}`);
+});
+
+document.getElementById('btn-copy-code').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(cm.getValue());
+    toast('✓ Code copied to clipboard');
+  } catch (e) {
+    toast('Clipboard blocked — select all and copy manually.');
+  }
+});
+
+// ════════════════════════════════════════════════════════════════
+// OUTPUT TABS
+// ════════════════════════════════════════════════════════════════
+document.querySelectorAll('.inline-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const name = tab.dataset.tab;
+    document.querySelectorAll('.inline-tab').forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('#pane-output [data-tab]').forEach(c => {
+      if (c.classList.contains('inline-tab')) return;
+      c.style.display = (c.dataset.tab === name) ? '' : 'none';
+    });
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// PYODIDE — with input() override
+// ════════════════════════════════════════════════════════════════
+let pyodide = null;
+async function initPyodide() {
+  await boot('▸ Loading Pyodide runtime...', 100);
+  pyodide = await loadPyodide({
+    indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/',
+    stdout: (msg) => log(msg, 'print'),
+    stderr: (msg) => log(msg, 'err'),
+  });
+  await boot('▸ Pyodide loaded ✓', 200);
+  await boot('▸ Registering stubs + input() override...', 200);
+
+  await pyodide.runPythonAsync(`
+import sys, types, js
+
+_b = js.window.__droneBridge
+
+# ══════════════════════════════════════════════════════════════
+# input() OVERRIDE
+# ══════════════════════════════════════════════════════════════
+# Pyodide runs in the browser — there is no terminal, so Python's
+# built-in input() would raise an OSError. We replace it with a
+# version that calls window.prompt(), which is SYNCHRONOUS: the
+# browser blocks until the user types something and clicks OK.
+# This means int(input("...")), float(input("...")), etc. all
+# work exactly as they do in a real Python terminal.
+# Pressing Cancel in the dialog returns an empty string ''.
+# ══════════════════════════════════════════════════════════════
+import builtins as _builtins
+
+def _input(prompt=''):
+    msg = str(prompt) if prompt else ''
+    result = _b.prompt_input(msg)   # calls window.prompt() via the JS bridge
+    if result is None:
+        return ''
+    return str(result)
+
+_builtins.input = _input
+
+# ──────────────────────────────────────────────────────────────
+# DroneBlocksTelloSimulator stub
+# ──────────────────────────────────────────────────────────────
+class _DroneProxy:
+    def takeoff(self):                        _b.takeoff()
+    def land(self):                           _b.land()
+    def fly_forward(self, d, unit='cm'):      _b.fly_forward(d, unit)
+    def fly_backward(self, d, unit='cm'):     _b.fly_backward(d, unit)
+    def fly_left(self, d, unit='cm'):         _b.fly_left(d, unit)
+    def fly_right(self, d, unit='cm'):        _b.fly_right(d, unit)
+    def fly_up(self, d, unit='cm'):           _b.fly_up(d, unit)
+    def fly_down(self, d, unit='cm'):         _b.fly_down(d, unit)
+    def fly_to_xyz(self, x, y, z, unit='cm'):_b.fly_to_xyz(x, y, z, unit)
+    def fly_curve(self, x1, y1, z1, x2, y2, z2, unit='cm'):
+        _b.fly_curve(x1, y1, z1, x2, y2, z2, unit)
+    def flip_forward(self):                   _b.flip_forward()
+    def flip_backward(self):                  _b.flip_backward()
+    def flip_left(self):                      _b.flip_left()
+    def flip_right(self):                     _b.flip_right()
+    def hover(self, seconds=1):               _b.hover(seconds)
+
+class DroneBlocksSimulatorContextManager:
+    def __init__(self, simulator_key=None, ip=None):
+        self._drone = _DroneProxy()
+    def __enter__(self):  return self._drone
+    def __exit__(self, exc_type, exc, tb): return False
+
+_pkg = types.ModuleType('DroneBlocksTelloSimulator')
+_sub = types.ModuleType('DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager')
+_sub.DroneBlocksSimulatorContextManager = DroneBlocksSimulatorContextManager
+_pkg.DroneBlocksSimulatorContextManager = _sub
+sys.modules['DroneBlocksTelloSimulator'] = _pkg
+sys.modules['DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager'] = _sub
+
+# ──────────────────────────────────────────────────────────────
+# djitellopy stub
+# ──────────────────────────────────────────────────────────────
+class TelloException(Exception):
+    pass
+
+def _check_range(value, lo, hi, name):
+    if value < lo or value > hi:
+        raise TelloException(name + "=" + str(value) + " out of range " + str(lo) + ".." + str(hi))
+
+class Tello:
+    TELLO_IP = '192.168.10.1'
+    BITRATE_AUTO = 0; BITRATE_1MBPS = 1; BITRATE_2MBPS = 2
+    RESOLUTION_480P = 'low'; RESOLUTION_720P = 'high'
+    FPS_5 = 'low'; FPS_15 = 'middle'; FPS_30 = 'high'
+    CAMERA_FORWARD = 0; CAMERA_DOWNWARD = 1
+    is_flying = False; stream_on = False
+
+    def __init__(self, host=TELLO_IP, retry_count=3, vs_udp=11111):
+        self.host = host
+
+    def connect(self, wait_for_state=True): _b.dji_connect()
+    def end(self):
+        if self.is_flying: self.land()
+        _b.dji_end()
+    def takeoff(self):   _b.dji_takeoff(); Tello.is_flying = True
+    def land(self):      _b.dji_land();    Tello.is_flying = False
+    def emergency(self): _b.dji_emergency(); Tello.is_flying = False
+
+    def move_forward(self, x): _check_range(x, 20, 500, 'x'); _b.dji_move_forward(x)
+    def move_back(self, x):    _check_range(x, 20, 500, 'x'); _b.dji_move_back(x)
+    def move_left(self, x):    _check_range(x, 20, 500, 'x'); _b.dji_move_left(x)
+    def move_right(self, x):   _check_range(x, 20, 500, 'x'); _b.dji_move_right(x)
+    def move_up(self, x):      _check_range(x, 20, 500, 'x'); _b.dji_move_up(x)
+    def move_down(self, x):    _check_range(x, 20, 500, 'x'); _b.dji_move_down(x)
+    def move(self, direction, x): return getattr(self, "move_" + direction)(x)
+
+    def rotate_clockwise(self, x):
+        _check_range(x, 1, 360, 'x'); _b.dji_rotate_cw(x)
+    def rotate_counter_clockwise(self, x):
+        _check_range(x, 1, 360, 'x'); _b.dji_rotate_ccw(x)
+
+    def go_xyz_speed(self, x, y, z, speed):
+        for v, n in [(x,'x'),(y,'y'),(z,'z')]: _check_range(v, -500, 500, n)
+        _check_range(speed, 10, 100, 'speed'); _b.dji_go_xyz_speed(x, y, z, speed)
+    def curve_xyz_speed(self, x1, y1, z1, x2, y2, z2, speed):
+        for v, n in [(x1,'x1'),(y1,'y1'),(z1,'z1'),(x2,'x2'),(y2,'y2'),(z2,'z2')]:
+            _check_range(v, -500, 500, n)
+        _check_range(speed, 10, 60, 'speed'); _b.dji_curve_xyz_speed(x1, y1, z1, x2, y2, z2, speed)
+
+    def flip(self, direction):
+        m = {'l':'flip_left','r':'flip_right','f':'flip_forward','b':'flip_back'}
+        if direction not in m: raise TelloException("Unknown flip direction '" + direction + "'")
+        return getattr(self, m[direction])()
+    def flip_left(self):    _b.dji_flip_left()
+    def flip_right(self):   _b.dji_flip_right()
+    def flip_forward(self): _b.dji_flip_forward()
+    def flip_back(self):    _b.dji_flip_back()
+
+    def set_speed(self, x): _check_range(x, 10, 100, 'x'); _b.dji_set_speed(x)
+
+    def get_battery(self):       return int(_b.dji_get_battery())
+    def get_height(self):        return int(_b.dji_get_height())
+    def get_temperature(self):   return float(_b.dji_get_temperature())
+    def get_lowest_temperature(self):  return int(_b.dji_get_temperature()) - 1
+    def get_highest_temperature(self): return int(_b.dji_get_temperature()) + 1
+    def get_yaw(self):           return int(_b.dji_get_yaw())
+    def get_pitch(self):         return int(_b.dji_get_pitch())
+    def get_roll(self):          return int(_b.dji_get_roll())
+    def get_speed_x(self):       return int(_b.dji_get_speed_x())
+    def get_speed_y(self):       return int(_b.dji_get_speed_y())
+    def get_speed_z(self):       return int(_b.dji_get_speed_z())
+    def get_acceleration_x(self):return float(_b.dji_get_acceleration_x())
+    def get_acceleration_y(self):return float(_b.dji_get_acceleration_y())
+    def get_acceleration_z(self):return float(_b.dji_get_acceleration_z())
+    def get_distance_tof(self):  return int(_b.dji_get_distance_tof())
+    def get_barometer(self):     return int(_b.dji_get_barometer())
+    def get_flight_time(self):   return int(_b.dji_get_flight_time())
+
+    def query_battery(self):       return self.get_battery()
+    def query_height(self):        return self.get_height()
+    def query_temperature(self):   return int(self.get_temperature())
+    def query_attitude(self):      return {'pitch':self.get_pitch(),'roll':self.get_roll(),'yaw':self.get_yaw()}
+    def query_speed(self):         return 50
+    def query_flight_time(self):   return self.get_flight_time()
+    def query_sdk_version(self):   return str(_b.dji_query_sdk_version())
+    def query_serial_number(self): return str(_b.dji_query_serial_number())
+    def query_wifi_signal_noise_ratio(self): return '90'
+    def query_active(self):        return 'ok'
+
+    def streamon(self):  Tello.stream_on = True
+    def streamoff(self): Tello.stream_on = False
+    def set_video_bitrate(self, b): pass
+    def set_video_resolution(self, r): pass
+    def set_video_fps(self, f): pass
+    def get_frame_read(self, *a, **k):
+        raise TelloException("Video stream not available in browser simulator")
+    def enable_mission_pads(self): pass
+    def disable_mission_pads(self): pass
+    def get_mission_pad_id(self): return -1
+    def send_keepalive(self): pass
+    def turn_motor_on(self): pass
+    def turn_motor_off(self): pass
+    def __del__(self):
+        try: self.end()
+        except Exception: pass
+
+_dji = types.ModuleType('djitellopy')
+_dji.Tello = Tello
+_dji.TelloException = TelloException
+sys.modules['djitellopy'] = _dji
+
+print("Stubs ready. input() override active — dialogs will appear for each input() call.")
+`);
+  await boot('▸ input() override active ✓', 100);
+  await boot('▸ Both APIs registered ✓', 100);
+  await boot('▸ All systems nominal — ready for flight.', 200);
+  await sleep(500);
+  document.getElementById('loading').classList.add('hidden');
+}
+
+// ════════════════════════════════════════════════════════════════
+// RUN / STOP / RESET
+// ════════════════════════════════════════════════════════════════
+const btnRun   = document.getElementById('btn-run');
+const btnStop  = document.getElementById('btn-stop');
+const btnReset = document.getElementById('btn-reset');
+const btnClear = document.getElementById('btn-clear-console');
+
+btnRun.addEventListener('click', async () => {
+  if (!pyodide) { toast('Pyodide not yet loaded.'); return; }
+  if (isPlaying) { toast('Already running. Press Stop first.'); return; }
+  document.querySelector('.inline-tab[data-tab="console"]').click();
+  log(`────────  RUNNING ${activeLib.toUpperCase()} MISSION  ────────`, 'sys');
+  log('Tip: input() calls will open a dialog box. Fill in a value and click OK.', 'sys');
+  btnRun.disabled = true;
+  setStatus('PARSING');
+  try {
+    await pyodide.runPythonAsync(cm.getValue());
+    log('────────  PYTHON DONE — animations playing  ────────', 'sys');
+  } catch (e) {
+    log(String(e), 'err');
+    log('────────  ABORTED  ────────', 'sys');
+  } finally {
+    btnRun.disabled = false;
+    if (commandQueue.length === 0 && !isPlaying) setStatus('READY');
+  }
+});
+
+btnStop.addEventListener('click', () => {
+  log('STOP requested by user.', 'warn');
+  stopRequested = true; commandQueue.length = 0; updateHud();
+});
+
+btnReset.addEventListener('click', () => {
+  if (isPlaying) { toast('Stop the mission first.'); return; }
+  drone.position.set(0, 0.5, 0); drone.rotation.set(0, 0, 0);
+  isAirborne = false; propsSpinSpeed.value = 0; clearTrail();
+  logical.pos.set(0, 0.5, 0); logical.yaw = 0; logical.airborne = false;
+  logical.flightTimeAccum = 0; logical.battery = 100;
+  updateHud(); setAction('IDLE'); setStatus('READY');
+  log('Drone reset to origin · battery 100% · yaw 0°', 'sys');
+});
+
+btnClear.addEventListener('click', () => { consoleEl.innerHTML = ''; });
+
+const speedInput = document.getElementById('speed');
+const speedVal   = document.getElementById('speed-val');
+speedInput.addEventListener('input', () => {
+  speedMul = parseFloat(speedInput.value);
+  speedVal.textContent = speedMul.toFixed(2) + '×';
+});
+
+// ════════════════════════════════════════════════════════════════
+// COLLAPSE / RESIZE
+// ════════════════════════════════════════════════════════════════
+const mainGrid = document.getElementById('main-grid');
+const rightCol = document.getElementById('right-col');
+const paneViewport = document.getElementById('pane-viewport');
+const paneEditor   = document.getElementById('pane-editor');
+const paneOutput   = document.getElementById('pane-output');
+const splitH = document.getElementById('split-h');
+const splitV = document.getElementById('split-v');
+
+const collapsed = { left: false, top: false, bottom: false };
+function applyCollapse() {
+  paneViewport.classList.toggle('collapsed', collapsed.left);
+  paneEditor.classList.toggle('collapsed', collapsed.top);
+  paneOutput.classList.toggle('collapsed', collapsed.bottom);
+  mainGrid.classList.toggle('left-collapsed', collapsed.left);
+  mainGrid.classList.toggle('right-collapsed', collapsed.top && collapsed.bottom);
+  rightCol.classList.toggle('top-collapsed', collapsed.top);
+  rightCol.classList.toggle('bottom-collapsed', collapsed.bottom);
+  splitH.classList.toggle('splitter-disabled', collapsed.left || (collapsed.top && collapsed.bottom));
+  splitV.classList.toggle('splitter-disabled', collapsed.top || collapsed.bottom);
+  refreshCm();
+}
+document.querySelectorAll('[data-collapse]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const which = btn.dataset.collapse;
+    collapsed[which] = !collapsed[which];
+    btn.textContent = collapsed[which] ? '▢' : '▣';
+    btn.title = collapsed[which] ? 'Expand' : 'Collapse';
+    applyCollapse();
+  });
+});
+document.getElementById('btn-restore-all').addEventListener('click', () => {
+  collapsed.left = collapsed.top = collapsed.bottom = false;
+  document.querySelectorAll('[data-collapse]').forEach(b => { b.textContent = '▣'; b.title = 'Collapse'; });
+  document.documentElement.style.setProperty('--col-left', '60%');
+  document.documentElement.style.setProperty('--row-top', '55%');
+  applyCollapse(); toast('Layout restored.');
+});
+
+function setupSplitter(elem, axis, varName, minPx) {
+  let dragging = false, startCoord = 0, startPx = 0, containerSize = 0;
+  const onDown = (e) => {
+    if (elem.classList.contains('splitter-disabled')) return;
+    dragging = true; elem.classList.add('dragging');
+    document.body.style.cursor = axis === 'h' ? 'ew-resize' : 'ns-resize';
+    document.body.style.userSelect = 'none';
+    startCoord = axis === 'h' ? e.clientX : e.clientY;
+    const pane = axis === 'h' ? paneViewport : paneEditor;
+    startPx = axis === 'h' ? pane.offsetWidth : pane.offsetHeight;
+    const container = axis === 'h' ? mainGrid : rightCol;
+    containerSize = axis === 'h' ? container.offsetWidth : container.offsetHeight;
+    e.preventDefault();
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const cur = axis === 'h' ? e.clientX : e.clientY;
+    const delta = cur - startCoord;
+    const newPx = Math.max(minPx, Math.min(containerSize - 80, startPx + delta));
+    document.documentElement.style.setProperty(varName, (newPx / containerSize * 100) + '%');
+    refreshCm();
+  };
+  const onUp = () => { if (!dragging) return; dragging = false; elem.classList.remove('dragging'); document.body.style.cursor = ''; document.body.style.userSelect = ''; refreshCm(); };
+  elem.addEventListener('mousedown', onDown);
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+  elem.addEventListener('touchstart', (e) => onDown(e.touches[0]), { passive: false });
+  document.addEventListener('touchmove', (e) => onMove(e.touches[0]), { passive: false });
+  document.addEventListener('touchend', onUp);
+}
+setupSplitter(splitH, 'h', '--col-left', 120);
+setupSplitter(splitV, 'v', '--row-top', 80);
+splitH.addEventListener('dblclick', () => { document.documentElement.style.setProperty('--col-left', '60%'); refreshCm(); });
+splitV.addEventListener('dblclick', () => { document.documentElement.style.setProperty('--row-top', '55%'); refreshCm(); });
+
+// ════════════════════════════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════════════════════════════
+(async () => {
+  await boot('▸ Booting DroneBlocks + djitellopy Sim v2.0', 0);
+  await boot('▸ Initialising WebGL renderer...', 200);
+  await boot('▸ Building 3D scene...', 200);
+  await boot('▸ Spawning drone at origin (0, 0, 0)...', 200);
+  rebuildSampleDropdown();
+  rebuildReferencePanel();
+  updateHud();
+  await initPyodide();
+  refreshCm();
+})();
+
+log('Welcome. input() is now supported — a dialog box appears for each call.', 'sys');
+log('The default sample shows input() in action. Hit ▶ Run to try it.', 'sys');
+log('Tip: Ctrl/Cmd-Enter runs · Ctrl/Cmd-/ comments · drag splitters to resize.', 'sys');
+</script>
+<!-- dv-legal:start (copyright notice and legal links; https://materials.teachingtools.dev/terms.html) -->
+<style id="dv-legal-style">
+#dv-legal,#dv-legal *{all:revert;box-sizing:border-box}
+#dv-legal{position:fixed;z-index:2147483000;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);margin:0;padding:4px 11px;border:0;border-radius:999px;background:rgba(15,18,26,.80);color:#f2f4f8;font:500 12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);opacity:.9;transition:opacity .2s}
+#dv-legal:hover,#dv-legal:focus-within{opacity:1}
+#dv-legal a{color:#a9dcff;text-decoration:underline;text-underline-offset:2px;font:inherit}
+#dv-legal a:hover{color:#fff}
+#dv-legal a:focus-visible,#dv-legal button:focus-visible{outline:2px solid #ffd166;outline-offset:2px;border-radius:3px}
+#dv-legal .dv-badge{display:none;cursor:pointer;margin:0;padding:0;border:0;background:none;color:inherit;font:600 14px/26px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:26px;height:26px;text-align:center}
+#dv-legal.dv-min{padding:0}
+#dv-legal.dv-min .dv-badge{display:block}
+#dv-legal.dv-min .dv-full{display:none}
+#dv-legal.dv-min.dv-open{padding:0 11px 0 0}
+#dv-legal.dv-min.dv-open .dv-full{display:inline}
+@media (max-width:560px){#dv-legal .dv-long{display:none}}
+@media print{#dv-legal{position:static!important;display:block;margin:12px auto;background:none;color:#000;box-shadow:none;opacity:1}#dv-legal a{color:#000}#dv-legal .dv-badge{display:none}#dv-legal .dv-full{display:inline!important}}
+</style>
+<div id="dv-legal" role="note" aria-label="Copyright and legal notices">
+<button type="button" class="dv-badge" aria-expanded="false" aria-label="Copyright and legal notices">©</button>
+<span class="dv-full">© 2026 Clarence Goh<span class="dv-long"> · Free for learning and teaching. Not for resale</span> · <a href="https://materials.teachingtools.dev/terms.html#terms" target="_blank" rel="noopener">Terms</a> · <a href="https://materials.teachingtools.dev/terms.html#privacy" target="_blank" rel="noopener">Privacy</a></span>
+</div>
+<script>
+/* Puts the notice in a screen corner with no buttons, text or icons under it, and moves it if that changes. */
+(function () {
+  var el = document.getElementById('dv-legal'); if (!el) return;
+  var badge = el.querySelector('.dv-badge');
+  var CORNERS = [['bottom', 8, 'left', 8], ['bottom', 8, 'right', 8], ['top', 8, 'right', 8], ['top', 8, 'left', 8]];
+  var INTERACTIVE = 'a,button,input,select,textarea,label,summary,details,[role=button],[role=link],[role=tab],[role=slider],[role=checkbox],[role=menuitem],[role=switch],[onclick],[contenteditable],[tabindex]';
+  var current = null, timer = 0, ZONE = 600;
+  function put(c) { el.style.top = el.style.bottom = el.style.left = el.style.right = 'auto'; el.style[c[0]] = c[1] + 'px'; el.style[c[2]] = c[3] + 'px'; }
+  function edgeSpots() {  /* corners first, then every 32px along each edge (used for the small badge) */
+    var W = window.innerWidth, H = window.innerHeight, out = CORNERS.slice(), x, y;
+    for (x = 40; x < W - 40; x += 32) { out.push(['bottom', 8, 'left', x]); out.push(['top', 8, 'left', x]); }
+    for (y = 40; y < H - 40; y += 32) { out.push(['bottom', y, 'left', 8]); out.push(['bottom', y, 'right', 8]); }
+    return out;
+  }
+  function hit(a, b) { return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }
+  function shown(n) {
+    if (n.checkVisibility) return n.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+    var s = getComputedStyle(n); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05;
+  }
+  function clipped(n, r) {  /* scrolled out of view inside a scrolling or clipped panel */
+    for (var p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+      var o = getComputedStyle(p); if (o.overflow === 'visible' && o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+      if (!hit(r, p.getBoundingClientRect())) return true;
+    } return false;
+  }
+  var EDGES = false;
+  function nearCorner(r, W, H) { return EDGES ? (r.left < 70 || r.right > W - 70 || r.top < 70 || r.bottom > H - 70) : ((r.left < ZONE || r.right > W - ZONE) && (r.top < 70 || r.bottom > H - 70)); }
+  function obstacles() {
+    var W = window.innerWidth, H = window.innerHeight, big = W * H * 0.3, out = [];
+    var all = document.body.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i]; if (n === el || el.contains(n)) continue;
+      var tag = n.tagName; if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'NOSCRIPT') continue;
+      var r = n.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.right < 0 || r.bottom < 0 || r.left > W || r.top > H || !nearCorner(r, W, H)) continue;
+      var area = r.width * r.height, solid = false;
+      if (tag === 'IFRAME' || tag === 'VIDEO' || tag === 'IMG' || tag === 'svg' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') solid = area < big || tag === 'IFRAME';
+      else if (n.matches(INTERACTIVE) && tag !== 'CANVAS') solid = area < big;
+      if (solid) { if (shown(n) && !clipped(n, r)) out.push(r); continue; }
+      for (var c = n.firstChild; c; c = c.nextSibling) {  /* the element's own text */
+        if (c.nodeType !== 3 || !/\S/.test(c.data)) continue;
+        if (!shown(n)) break;
+        var rg = document.createRange(); rg.selectNodeContents(c); var rs = rg.getClientRects();
+        for (var k = 0; k < rs.length; k++) if (rs[k].width > 0 && nearCorner(rs[k], W, H) && !clipped(n, rs[k])) out.push(rs[k]);
+      }
+    }
+    return out;
+  }
+  function score(c, obs) {
+    put(c); var b = el.getBoundingClientRect(), r = { left: b.left - 6, right: b.right + 6, top: b.top - 6, bottom: b.bottom + 6 }, s = 0;
+    for (var i = 0; i < obs.length; i++) if (hit(r, obs[i])) s++;
+    return s;
+  }
+  function choose(force) {
+    if (el.classList.contains('dv-open')) return;
+    EDGES = el.classList.contains('dv-min'); var obs = obstacles(); EDGES = false;
+    if (!force && current && score(current, obs) === 0) { put(current); return; }
+    obs = obstacles();
+    el.classList.remove('dv-min');
+    for (var k = 0; k < CORNERS.length; k++) if (score(CORNERS[k], obs) === 0) { current = CORNERS[k]; put(current); return; }
+    el.classList.add('dv-min'); EDGES = true; obs = obstacles(); EDGES = false;
+    var spots = edgeSpots(), best = spots[0], bs = 1e9;
+    for (k = 0; k < spots.length; k++) { var s = score(spots[k], obs); if (s < bs) { bs = s; best = spots[k]; } if (s === 0) break; }
+    current = best; put(best);
+  }
+  function soon(ms, force) { clearTimeout(timer); timer = setTimeout(function () { choose(force); }, ms); }
+  function setOpen(open) { el.classList.toggle('dv-open', open); badge.setAttribute('aria-expanded', open ? 'true' : 'false'); badge.textContent = open ? '\u00d7' : '\u00a9'; badge.setAttribute('aria-label', open ? 'Hide copyright and legal notices' : 'Copyright and legal notices'); }
+  badge.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!el.classList.contains('dv-open')); });
+  document.addEventListener('click', function (e) { if (!el.contains(e.target) && el.classList.contains('dv-open')) setOpen(false); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el.classList.contains('dv-open')) setOpen(false); });
+  window.addEventListener('resize', function () { soon(200, true); });
+  if (window.MutationObserver) new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!el.contains(m[i].target)) { soon(500, false); return; } })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
+  setInterval(function () { choose(false); }, 2500);
+  if (document.readyState === 'complete') choose(true); else window.addEventListener('load', function () { choose(true); });
+  setTimeout(function () { choose(true); }, 1200);
+})();
+</script>
+<!-- dv-legal:end -->
+</body>
+</html>

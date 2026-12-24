@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<!--
+  © 2026 Clarence Goh, trading as Digital Vector (ABN 24 536 830 970). All rights reserved.
+  This software is licensed, not sold, and is free to use for learning and teaching only.
+  You may not sell, copy, republish, modify, adapt, decompile, reverse-engineer or use any
+  part of it to train AI, in any form, without written permission from Digital Vector.
+  Open-source parts remain under their own licences.
+  Terms and privacy: https://materials.teachingtools.dev/terms.html   Contact: info@digitalvector.com.au
+-->
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Operation Kestrel: Tello drone missions in Python</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 L20 12 L30 16 L20 20 L16 30 L12 20 L2 16 L12 12 Z' fill='%23A8236F'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#EDF1EA; --paper-2:#E2E8E0; --card:#F7F9F5; --ink:#18283A; --muted:#556579; --grid:#C9D4CC;
+  --blue:#2C5C9C; --magenta:#A8236F; --magenta-ink:#FFFFFF; --amber:#A86500; --amber-bg:#F6E9CF;
+  --ok:#2E7550; --bad:#B3261E; --code-bg:#14233A; --code-ink:#DCE5EF; --code-bar:#1C3050;
+  --display:"Bahnschrift SemiCondensed","Bahnschrift","DIN Alternate","DIN 2014","D-DIN","Arial Narrow",sans-serif;
+  --body:"Segoe UI","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"SF Mono",Menlo,"Liberation Mono",monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0E1824; --paper-2:#132131; --card:#14202E; --ink:#DDE6E0; --muted:#97A7B8; --grid:#24364A;
+    --blue:#86AEE6; --magenta:#E46BB4; --magenta-ink:#1A0B14; --amber:#E6A740; --amber-bg:#2A2212;
+    --ok:#6CC495; --bad:#F08A80; --code-bg:#0A131E; --code-ink:#DCE5EF; --code-bar:#13233A; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0E1824; --paper-2:#132131; --card:#14202E; --ink:#DDE6E0; --muted:#97A7B8; --grid:#24364A;
+  --blue:#86AEE6; --magenta:#E46BB4; --magenta-ink:#1A0B14; --amber:#E6A740; --amber-bg:#2A2212;
+  --ok:#6CC495; --bad:#F08A80; --code-bg:#0A131E; --code-ink:#DCE5EF; --code-bar:#13233A; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--body)}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.1;margin:0}
+h2{font-size:clamp(1.7rem,3.6vw,2.3rem);letter-spacing:-.01em}
+h3{font-size:1.25rem;margin:2rem 0 .6rem}
+p{margin:0 0 1rem}
+code{font-family:var(--mono);font-size:.88em;background:var(--paper-2);padding:.08em .32em;border-radius:3px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 clamp(1rem,4vw,2.5rem)}
+.prose{max-width:70ch}
+
+/* ---------- header: the flight plan ---------- */
+.chart-head{
+  border-bottom:1px solid var(--grid);
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:48px 48px;background-position:-1px -1px;
+}
+.chart-head .wrap{padding-top:clamp(2.5rem,7vw,4.5rem);padding-bottom:2.5rem;position:relative}
+.title-block{background:var(--paper);display:inline-block;padding:1rem 1.2rem 1.1rem;margin-left:-1.2rem;max-width:44rem}
+h1{font-size:clamp(3rem,9vw,6rem);letter-spacing:-.02em;line-height:.92;color:var(--ink)}
+h1 span{display:block;font-size:.34em;letter-spacing:0;font-weight:600;color:var(--magenta);margin-top:.5rem;line-height:1.15}
+.lede{font-size:1.12rem;margin:1.1rem 0 0;max-width:40rem}
+.kit{color:var(--muted);font-size:.95rem;margin:.7rem 0 0}
+
+.route{list-style:none;margin:2.4rem 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);position:relative}
+.route::before{content:"";position:absolute;left:calc(100%/14);right:calc(100%/14);top:15px;border-top:3px dashed var(--magenta)}
+.route li{position:relative;text-align:center;padding:0 .3rem}
+.route a{display:block;text-decoration:none;color:var(--ink);padding-top:44px;border-radius:4px}
+.route a::before{
+  content:"";position:absolute;top:4px;left:50%;width:24px;height:24px;margin-left:-12px;
+  background:var(--paper);border:3px solid var(--magenta);transform:rotate(45deg);
+}
+.route a::after{content:"";position:absolute;top:13px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--magenta)}
+.route a:hover::before{background:var(--magenta)}
+.route strong{display:block;font-family:var(--display);font-size:1.08rem;line-height:1.15;background:var(--paper)}
+.route small{display:block;color:var(--muted);font-size:.85rem;line-height:1.3;margin-top:.2rem;background:var(--paper)}
+@media (max-width:760px){
+  .route{grid-template-columns:1fr;gap:.2rem}
+  .route::before{left:15px;right:auto;top:16px;bottom:16px;border-top:0;border-left:3px dashed var(--magenta)}
+  .route li{text-align:left;padding:0}
+  .route a{padding:.45rem 0 .45rem 46px}
+  .route a::before{top:12px;left:4px;margin-left:0}
+  .route a::after{top:21px;left:13px;margin-left:0}
+  .route strong,.route small{display:inline;background:none}
+  .route small::before{content:" – "}
+}
+
+/* ---------- sections ---------- */
+main section{padding:clamp(2.8rem,6vw,4.5rem) 0 1rem;border-bottom:1px solid var(--grid)}
+.sec-head{display:flex;gap:1rem;align-items:flex-start;margin-bottom:1.3rem}
+.wp{flex:none;width:44px;height:44px;position:relative;margin-top:.15rem}
+.wp::before{content:"";position:absolute;inset:7px;border:3px solid var(--magenta);transform:rotate(45deg);background:var(--paper)}
+.wp b{position:absolute;inset:0;display:grid;place-items:center;font:700 1.05rem var(--display);color:var(--magenta)}
+.sec-head p{margin:.35rem 0 0;color:var(--muted)}
+
+.note{border-left:4px solid var(--blue);background:var(--card);padding:1rem 1.2rem;margin:1.4rem 0;border-radius:0 6px 6px 0;max-width:70ch}
+.note h3{margin:0 0 .5rem;font-size:1.12rem}
+.note p:last-child,.note pre:last-child{margin-bottom:0}
+.note.caution{border-left-color:var(--amber);background:var(--amber-bg)}
+.note.caution h3{color:var(--amber)}
+
+/* checklists */
+.checks{list-style:none;padding:0;margin:0 0 1.2rem;max-width:70ch}
+.checks li{border-bottom:1px solid var(--grid)}
+.checks label{display:flex;gap:.8rem;padding:.6rem .2rem;cursor:pointer;align-items:flex-start}
+.checks input{appearance:none;flex:none;width:22px;height:22px;margin:.15rem 0 0;border:2px solid var(--ink);border-radius:3px;display:grid;place-items:center;background:var(--card);cursor:pointer}
+.checks input:checked{background:var(--ok);border-color:var(--ok)}
+.checks input:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg)}
+.checks input:checked + span{color:var(--muted)}
+.checks.tasks{counter-reset:task}
+.checks.tasks span::before{counter-increment:task;content:counter(task) ". ";font-family:var(--display);font-weight:700;color:var(--magenta)}
+.checkpoint{font-family:var(--display);font-size:1.1rem;border:2px solid var(--ok);color:var(--ok);display:inline-block;padding:.5rem .9rem;border-radius:4px;margin:0 0 1rem;max-width:70ch}
+
+/* command reference */
+.table-scroll{overflow-x:auto;margin:0 0 1.2rem;max-width:100%}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:.55rem .7rem;border-bottom:1px solid var(--grid)}
+th{font-family:var(--display);font-size:1rem;border-bottom:2px solid var(--ink)}
+td code{white-space:nowrap}
+
+/* ---------- code panels ---------- */
+.code{background:var(--code-bg);color:var(--code-ink);border-radius:6px;margin:1rem 0 1.4rem;overflow:hidden}
+.code-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;background:var(--code-bar);padding:.5rem .6rem .5rem 1rem}
+.code-bar .fname{font:600 1rem var(--display);color:#fff;letter-spacing:.01em}
+.code-bar .btns{display:flex;gap:.4rem;flex-wrap:wrap}
+.code pre{margin:0;padding:.9rem 0;overflow-x:auto;font:14.5px/1.55 var(--mono);tab-size:4}
+.code .ln{display:block;padding:0 1rem 0 0;white-space:pre}
+.code .ln::before{content:attr(data-n);display:inline-block;width:3.2em;padding-right:1em;text-align:right;color:#5C7190;user-select:none;-webkit-user-select:none}
+.code .ln.todo{background:rgba(228,107,180,.13);box-shadow:inset 3px 0 0 #E46BB4}
+pre.snip{font:14.5px/1.55 var(--mono);background:var(--code-bg);color:var(--code-ink);padding:.8rem 1rem;border-radius:6px;overflow-x:auto;margin:.6rem 0 1rem}
+.t-kw{color:#F49BCB}.t-str{color:#A6DBAE}.t-com{color:#8597AF;font-style:italic}.t-num{color:#F2C66D}.t-fn{color:#93C5FF}.t-bi{color:#F2C66D}
+
+button,.btn{font:600 .95rem var(--body);border-radius:4px;padding:.45rem .85rem;cursor:pointer;border:2px solid transparent;line-height:1.2;text-decoration:none;display:inline-block}
+.btn-main{background:var(--magenta);color:var(--magenta-ink)}
+.btn-main:hover{filter:brightness(1.08)}
+.btn-line{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn-line:hover{background:var(--paper-2)}
+.code-bar button{background:transparent;color:#fff;border-color:#4A6488;font-size:.88rem;padding:.35rem .7rem}
+.code-bar button:hover{background:#294470}
+
+/* ---------- terminal commands ---------- */
+.term{background:#0B1420;color:#E6EDF3;border:1px solid #2A3D57;border-radius:6px;margin:.6rem 0 1.2rem;overflow:hidden;max-width:80ch}
+.term-bar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.35rem .45rem .35rem .9rem;background:#17283E}
+.term-bar span{font:600 .92rem var(--display);color:#AFC2D8}
+.term-bar button{background:transparent;color:#fff;border:2px solid #4A6488;font-size:.88rem;padding:.3rem .75rem}
+.term-bar button:hover{background:#294470}
+.term-bar button.done{background:#2E7550;border-color:#2E7550}
+.term pre{margin:0;padding:.75rem .95rem;font:15px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;user-select:all;-webkit-user-select:all}
+.term mark{background:#3A2E0B;color:#FFD27A;border-radius:2px;padding:0 .1em}
+.term mark.filled{background:#123A28;color:#8FE3B5}
+.term-msg{display:block;font:600 .9rem var(--body);color:#FFD27A;padding:0 .95rem .6rem}
+.lead-in{margin:.2rem 0 .2rem;font-weight:600}
+.step{border-left:3px solid var(--magenta);padding:.1rem 0 .4rem 1.1rem;margin:1.6rem 0;max-width:80ch}
+.step>h3{margin:0 0 .5rem}
+.step>p{max-width:70ch}
+.who{font:600 .9rem var(--body);color:var(--muted)}
+.drone-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:1rem 1.1rem;margin:.8rem 0 1rem}
+.drone-form label{display:block;font:700 1rem var(--display);margin-bottom:.35rem}
+.drone-form input,.drone-form select{width:100%;font:16px var(--mono);padding:.5rem .6rem;border:2px solid var(--ink);border-radius:4px;background:var(--paper);color:var(--ink)}
+.drone-form small{display:block;color:var(--muted);margin-top:.3rem;font-size:.86rem;line-height:1.4}
+.keys{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0;align-items:baseline}
+.keys dt{font:700 1rem var(--display);white-space:nowrap}
+.keys dd{margin:0}
+kbd{font:600 .85em var(--mono);border:1px solid var(--muted);border-bottom-width:2px;border-radius:3px;padding:.05em .35em;background:var(--card)}
+@media (max-width:560px){.keys{grid-template-columns:1fr}.keys dd{margin-bottom:.4rem}}
+
+/* ---------- flight preview ---------- */
+.preview{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(220px,1fr);border:2px solid var(--ink);border-radius:6px;background:var(--card);margin:1.2rem 0 1.6rem;overflow:hidden}
+.preview canvas{display:block;width:100%;background:var(--paper)}
+.pv-side{border-left:2px solid var(--ink);padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.8rem}
+.pv-side h3{margin:0;font-size:1.15rem}
+.pv-now{white-space:pre-wrap;font:14px/1.45 var(--mono);background:var(--code-bg);color:#93C5FF;padding:.55rem .7rem;border-radius:4px;min-height:2.9em;word-break:break-word}
+.pv-vars{margin:0;font:15px/1.5 var(--mono)}
+.pv-vars div{display:flex;justify-content:space-between;gap:1rem;border-bottom:1px dashed var(--grid);padding:.22rem 0}
+.pv-vars dt{color:var(--muted)}
+.pv-vars dd{margin:0;font-weight:700;color:var(--ink);text-align:right;word-break:break-all}
+.pv-vars dd.flash{color:var(--magenta)}
+.pv-ctrl{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:auto}
+@media (max-width:820px){
+  .preview{grid-template-columns:1fr}
+  .pv-side{border-left:0;border-top:2px solid var(--ink)}
+}
+
+/* ---------- quiz ---------- */
+.quiz{list-style:none;padding:0;margin:0;counter-reset:q;max-width:72ch}
+.quiz>li{border-top:1px solid var(--grid);padding:1.2rem 0}
+.quiz .qtext{font-weight:600;margin:0 0 .7rem}
+.quiz .qtext::before{counter-increment:q;content:counter(q) ". ";font-family:var(--display);color:var(--magenta)}
+.quiz .qtext code{font-weight:400}
+.opts{display:grid;gap:.45rem}
+.opts button{text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--grid);font-weight:400;padding:.55rem .8rem}
+.opts button:hover:not(:disabled){border-color:var(--ink)}
+.opts button:disabled{cursor:default}
+.opts button.right{border-color:var(--ok);box-shadow:inset 5px 0 0 var(--ok)}
+.opts button.wrong{border-color:var(--bad);box-shadow:inset 5px 0 0 var(--bad)}
+.explain{margin:.7rem 0 0;padding-left:.9rem;border-left:3px solid var(--grid)}
+.explain b.r{color:var(--ok)}.explain b.w{color:var(--bad)}
+.score{font:700 1.4rem var(--display);margin:1rem 0}
+
+.ext{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin:1rem 0 2rem}
+.ext article{border:2px solid var(--ink);border-radius:6px;padding:1rem 1.1rem;background:var(--card)}
+.ext h3{margin:0 0 .5rem}
+.ext p{margin:0 0 .6rem}
+
+details.teacher{border:2px dashed var(--muted);border-radius:6px;padding:0 1.2rem;margin:2.5rem 0 3rem;max-width:78ch}
+details.teacher summary{cursor:pointer;font:700 1.15rem var(--display);padding:1rem 0}
+details.teacher h3{margin:1.2rem 0 .4rem;font-size:1.05rem}
+details.teacher ul{padding-left:1.2rem}
+details.teacher li{margin-bottom:.4rem}
+
+footer{color:var(--muted);font-size:.9rem;padding:2rem 0 3rem}
+.theme-toggle{position:absolute;top:1rem;right:clamp(1rem,4vw,2.5rem);background:var(--paper);color:var(--ink);border:2px solid var(--ink);font-size:.85rem;padding:.3rem .65rem}
+
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{
+  .chart-head{background:none}.theme-toggle,.pv-ctrl,.code-bar .btns,.term-bar button{display:none}
+  .preview{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header class="chart-head">
+  <div class="wrap">
+    <button class="theme-toggle" type="button" id="themeToggle">Dark chart</button>
+    <div class="title-block">
+      <h1>Operation Kestrel<span>Fly a Tello drone with Python</span></h1>
+      <p class="lede">A kestrel can hang perfectly still in the air while it watches the ground. You'll program a Tello drone to do the same: fly a hoop course, photograph an enemy base, and ask an AI what it spotted, then bring the drone home on its own.</p>
+      <p class="kit">Year 9 Digital Technologies. Work in pairs with a Tello drone, a Raspberry Pi 5 running Kali, and a tape measure.</p>
+    </div>
+    <nav aria-label="Flight plan">
+      <ol class="route">
+        <li><a href="#setup"><strong>Setup</strong><small>Kali on the Pi</small></a></li>
+        <li><a href="#preflight"><strong>Pre-flight</strong><small>Safety and commands</small></a></li>
+        <li><a href="#m0"><strong>Mission 0</strong><small>Connect and test</small></a></li>
+        <li><a href="#m1"><strong>Mission 1</strong><small>Hoop runs</small></a></li>
+        <li><a href="#m2"><strong>Mission 2</strong><small>Recon sweep</small></a></li>
+        <li><a href="#m3"><strong>Mission 3</strong><small>AI spotter</small></a></li>
+        <li><a href="#debrief"><strong>Debrief</strong><small>Quiz and extensions</small></a></li>
+      </ol>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<section id="setup">
+  <div class="sec-head"><div class="wp" aria-hidden="true"><b>S</b></div><div><h2>Set up your Pi</h2><p>Install the drone libraries on Kali and connect to your drone. Steps 1 to 3 happen once. Steps 4 and 5 happen every lesson.</p></div></div>
+
+  <div class="note">
+    <h3>Copying and pasting on Kali</h3>
+    <dl class="keys">
+      <dt>Copy command</dt><dd>The button on each dark box copies the whole command. You can also click a box once to select all of it.</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></dt><dd>Pastes into the terminal. Plain Ctrl+V doesn't work there. Right-click and Paste works too.</dd>
+      <dt><kbd>Enter</kbd></dt><dd>Runs the command after you've pasted it.</dd>
+      <dt><kbd>Ctrl</kbd>+<kbd>C</kbd></dt><dd>In the terminal this stops a running program instead of copying. To copy text out of the terminal, use Ctrl+Shift+C.</dd>
+    </dl>
+  </div>
+
+  <div class="step">
+    <h3>1. Install the libraries</h3>
+    <p class="who">Once per Pi. You'll need the Pi's sudo password.</p>
+    <p>This installs numpy, Pillow and PyAV (the video decoder) from Kali's own packages, then uses pip to add djitellopy and OpenAI. djitellopy goes in without OpenCV: it never uses it, and this lab saves photos with Pillow.</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">sudo apt update && \
+sudo apt install -y python3-pip python3-numpy python3-pil python3-av && \
+sudo python3 -m pip install --break-system-packages --no-deps djitellopy && \
+sudo python3 -m pip install --break-system-packages openai</script></div>
+    <p class="lead-in">Check it worked. This should print <code>ready</code>:</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">python3 -c "from djitellopy import Tello; import av, PIL, openai; print('ready')"</script></div>
+    <p>If the install stops with <code>Unable to locate package python3-av</code>, run this version instead, then the check again:</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">sudo apt install -y python3-pip python3-numpy python3-pil && \
+sudo python3 -m pip install --break-system-packages av && \
+sudo python3 -m pip install --break-system-packages --no-deps djitellopy && \
+sudo python3 -m pip install --break-system-packages openai</script></div>
+  </div>
+
+  <div class="step">
+    <h3>2. Add the OpenAI key</h3>
+    <p class="who">Teacher, once per Pi. Only Mission 3 needs it.</p>
+    <p>Paste the command and press Enter. Type the sudo password, then paste the key when asked and press Enter. The key stays hidden while you paste it. Running the command again replaces the old key.</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">sudo sh -c 'printf "Paste the OpenAI API key, then press Enter: "; stty -echo 2>/dev/null; read K; stty echo 2>/dev/null; echo; sed -i "/^OPENAI_API_KEY=/d" /etc/environment; echo "OPENAI_API_KEY=$K" >> /etc/environment; echo "Key saved. Log out and back in before Mission 3."'</script></div>
+    <p>Log out and back in afterwards so programs can see the key.</p>
+  </div>
+
+  <div class="step">
+    <h3>3. Get your mission files</h3>
+    <p class="who">Once per pair.</p>
+    <p>Download the five starter files. Firefox saves them in your Downloads folder.</p>
+    <p><button type="button" class="btn-main" id="dlAll">Download all five files</button></p>
+    <p>Then move them into a <code>kestrel</code> folder in your home folder, where your mission photos will be saved too. Files already in that folder are never replaced, so your work is safe if you run this again.</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">mkdir -p ~/kestrel && find ~/Downloads -maxdepth 1 \( -name 'mission*.py' -o -name 'ai_vision.py' \) -exec mv -n -t ~/kestrel/ '{}' + ; ls ~/kestrel</script></div>
+    <p>Open and edit your files from the <code>kestrel</code> folder. Each mission below has a command that runs your file from there.</p>
+  </div>
+
+  <div class="step">
+    <h3>4. Connect to your drone</h3>
+    <p class="who">Every lesson. Switch the drone on and give it about 20 seconds to start its Wi-Fi.</p>
+    <div class="drone-form">
+      <div>
+        <label for="ssid">Your drone's Wi-Fi name</label>
+        <input id="ssid" type="text" placeholder="TELLO-XXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <small>Printed inside the battery bay, or find it with the scan below.</small>
+      </div>
+      <div>
+        <label for="iface">Wi-Fi the Pi uses for the drone</label>
+        <select id="iface">
+          <option value="wlan0">wlan0: built-in Wi-Fi</option>
+          <option value="wlan1">wlan1: USB Wi-Fi adapter</option>
+        </select>
+        <small>Either works for Missions 0 to 2. Mission 3 also needs internet: pick wlan0 if the Pi has an Ethernet cable to the class router, or wlan1 if it has a USB Wi-Fi adapter.</small>
+      </div>
+    </div>
+    <p class="lead-in">Scan for drones nearby. No output means the drone isn't ready yet or is out of range:</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">nmcli -f SSID,SIGNAL device wifi list --rescan yes | grep -i tello</script></div>
+    <p class="lead-in">Connect. Your drone's name and Wi-Fi choice fill in as you type:</p>
+    <div class="term" data-tpl data-label="Terminal"><script type="text/plain">nmcli connection delete tello 2>/dev/null; \
+nmcli connection add type wifi ifname {IFACE} con-name tello \
+  ssid '{SSID}' ipv4.never-default yes connection.autoconnect no && \
+nmcli connection up tello</script></div>
+    <p>This saves the drone as a connection called <code>tello</code>. The Pi never sends internet traffic through it and won't join it by itself, so it goes back to the class network after the lesson. If nmcli says you don't have permission (for example over SSH), put <code>sudo</code> in front of each <code>nmcli</code>.</p>
+    <p class="lead-in">Next lesson with the same drone, you only need:</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">nmcli connection up tello</script></div>
+    <p class="lead-in">After the lesson:</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">nmcli connection down tello</script></div>
+  </div>
+
+  <div class="step">
+    <h3>5. Check before you fly</h3>
+    <p class="lead-in">Can the Pi reach the drone? Look for <code>2 received</code>:</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">ping -c 2 192.168.10.1</script></div>
+    <p class="lead-in">Mission 3 only: does the Pi still have internet? Look for a line starting with <code>HTTP</code>. No output means no internet, so check the Ethernet cable or USB adapter.</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">curl -sI https://api.openai.com | head -1</script></div>
+  </div>
+</section>
+
+<section id="preflight">
+  <div class="sec-head"><div class="wp" aria-hidden="true"><b>P</b></div><div><h2>Before you fly</h2><p>Safety checks, roles, and the commands you'll use all lab.</p></div></div>
+  <div class="prose">
+    <p>Work in pairs. The <strong>pilot</strong> runs the code. The <strong>spotter</strong> watches the drone and the flight area and calls "clear" before every launch. Swap roles after each mission.</p>
+  </div>
+  <h3>Pre-flight checklist (every flight)</h3>
+  <ul class="checks">
+    <li><label><input type="checkbox"><span>Prop guards are on, and no propeller is chipped or bent.</span></label></li>
+    <li><label><input type="checkbox"><span>The battery is at 50% or more. Mission 0 prints it for you.</span></label></li>
+    <li><label><input type="checkbox"><span>Nobody is inside the taped flight area, and the spotter has called "clear".</span></label></li>
+    <li><label><input type="checkbox"><span>Your Pi is connected to the drone's Wi-Fi and the ping check works (Setup, steps 4 and 5).</span></label></li>
+    <li><label><input type="checkbox"><span>The drone sits on the launch pad with its camera facing down the course.</span></label></li>
+    <li><label><input type="checkbox"><span>Once the program starts, hands off. Never try to catch a drone.</span></label></li>
+  </ul>
+  <div class="note caution">
+    <h3>If something goes wrong</h3>
+    <p>Stop your program: the Stop button in your editor, or Ctrl+C in the terminal. The drone lands by itself, within 15 seconds at most. Stay back until the propellers have stopped.</p>
+  </div>
+
+  <h3>How we write Python in this lab</h3>
+  <div class="prose">
+    <p>We keep the code simple: variables, <code>print</code>, <code>if</code> and <code>while</code> loops. To put a number inside a message, turn it into text with <code>str()</code> and join the pieces with <code>+</code>:</p>
+  </div>
+  <pre class="snip py">battery = tello.get_battery()
+print("Battery: " + str(battery) + "%")      # prints  Battery: 87%</pre>
+
+  <h3>Drone commands</h3>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>tello.connect()</code></td><td>Links your program to the drone. Always the first command.</td></tr>
+      <tr><td><code>tello.get_battery()</code></td><td>Gives back the battery level as a number from 0 to 100.</td></tr>
+      <tr><td><code>tello.takeoff()</code><br><code>tello.land()</code></td><td>Takes off and hovers at about 1 m. Lands where it is.</td></tr>
+      <tr><td><code>tello.move_forward(cm)</code><br><code>move_back</code>, <code>move_left</code>, <code>move_right</code>, <code>move_up</code>, <code>move_down</code></td><td>Flies that many centimetres in that direction. Allowed range: 20 to 500.</td></tr>
+      <tr><td><code>tello.rotate_clockwise(degrees)</code><br><code>rotate_counter_clockwise</code></td><td>Turns on the spot. Allowed range: 1 to 360.</td></tr>
+      <tr><td><code>tello.streamon()</code><br><code>tello.get_frame_read()</code></td><td>Switches the camera on. Gives you a camera you can take photos from.</td></tr>
+      <tr><td><code>time.sleep(seconds)</code></td><td>Pauses your program. The drone keeps hovering while it waits.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="note">
+    <p>Distances and angles must be whole numbers. <code>tello.move_forward(150)</code> works; <code>tello.move_forward(150.5)</code> stops your program with an error.</p>
+  </div>
+</section>
+
+<section id="m0">
+  <div class="sec-head"><div class="wp" aria-hidden="true"><b>0</b></div><div><h2>Mission 0: Connect and test</h2><p>New Python: variables and if/else.</p></div></div>
+  <div class="prose">
+    <p>Before any real mission, prove you can talk to the drone. This program connects, checks the battery, takes off, tries two moves and lands. It's complete: run it, then change it.</p>
+    <p>The <code>if</code> on the battery is a safety gate. If the battery is under 50%, the program prints a warning and the drone never leaves the ground.</p>
+  </div>
+  <div class="code" data-src="mission0_preflight.py"></div>
+  <p class="lead-in">Run it from the terminal:</p>
+  <div class="term" data-label="Terminal"><script type="text/plain">cd ~/kestrel && python3 mission0_preflight.py</script></div>
+  <h3>Your turn</h3>
+  <ul class="checks tasks">
+    <li><label><input type="checkbox"><span>Run the program as it is. Write down the battery level it prints.</span></label></li>
+    <li><label><input type="checkbox"><span>While the drone hovers, the spotter estimates its height against the tape measure. You'll need this number to line up with the hoop in Mission 1.</span></label></li>
+    <li><label><input type="checkbox"><span>Change the hover from 2 seconds to 4 seconds. Which line did you change?</span></label></li>
+    <li><label><input type="checkbox"><span>Before it lands, add <code>tello.move_forward(50)</code> and a second move that brings the drone back to where it started.</span></label></li>
+    <li><label><input type="checkbox"><span>Without flying, explain to your partner what happens if the battery is at 40%. Point to the lines that decide it.</span></label></li>
+  </ul>
+</section>
+
+<section id="m1">
+  <div class="sec-head"><div class="wp" aria-hidden="true"><b>1</b></div><div><h2>Mission 1: Hoop runs</h2><p>New Python: the while loop.</p></div></div>
+  <div class="prose">
+    <p>The hoop stands 150 cm in front of the launch pad. Your drone flies a rectangle: forward through the hoop, a sidestep right, back past the side of the hoop, then a sidestep left to line up again. One rectangle is one lap. Because the drone never turns, it's always facing the hoop when it starts the next lap.</p>
+    <p>You could copy the four moves out three times, but a <code>while</code> loop repeats them for you, as many times as you like.</p>
+  </div>
+
+  <div class="preview" data-preview="m1">
+    <canvas role="img" aria-label="Top-down chart: the drone flies three rectangle laps, passing through the hoop on each forward leg."></canvas>
+    <div class="pv-side">
+      <h3>Flight preview</h3>
+      <div class="pv-now">Press Play to watch three laps.</div>
+      <dl class="pv-vars"></dl>
+      <div class="pv-ctrl"><button type="button" class="btn-main pv-play">Play preview</button><button type="button" class="btn-line pv-reset">Restart</button></div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How a while loop works</h3>
+    <pre class="snip py">laps = 0
+while laps &lt; 3:
+    print("Flying lap " + str(laps + 1))
+    laps = laps + 1
+print("Finished")</pre>
+    <p>Python checks the condition <code>laps &lt; 3</code> before every lap. Each time round, <code>laps</code> goes up by 1. When <code>laps</code> reaches 3 the condition is false, the loop stops, and Python carries on with the next line after the loop.</p>
+    <p>Delete <code>laps = laps + 1</code> and the condition is never false. On screen that's a frozen program; with a drone, it keeps flying laps until the battery is flat.</p>
+  </div>
+
+  <div class="code" data-src="mission1_hoop.py"></div>
+  <p class="lead-in">Run it from the terminal:</p>
+  <div class="term" data-label="Terminal"><script type="text/plain">cd ~/kestrel && python3 mission1_hoop.py</script></div>
+
+  <h3>Your turn</h3>
+  <ul class="checks tasks">
+    <li><label><input type="checkbox"><span>Measure your course and set <code>hoop_run</code>, <code>side_step</code> and <code>climb</code>. The sidestep must clear the hoop's frame with room to spare. Use your Mission 0 height to set <code>climb</code> so the drone lines up with the centre of the hoop (20 or more).</span></label></li>
+    <li><label><input type="checkbox"><span>Inside the loop, write the four moves for one lap. Use the variables, not numbers: <code>tello.move_forward(hoop_run)</code>.</span></label></li>
+    <li><label><input type="checkbox"><span>Add a print so the program reports <code>Lap 1 done</code>, <code>Lap 2 done</code> and so on.</span></label></li>
+    <li><label><input type="checkbox"><span>Test with <code>total_laps = 1</code>. When one lap is clean, change it to 3.</span></label></li>
+    <li><label><input type="checkbox"><span>Make it safer. A condition can check two things joined with <code>and</code>. Change the loop so it also stops when the battery drops to 25% or below: <code>while laps &lt; total_laps and tello.get_battery() &gt; 25:</code></span></label></li>
+  </ul>
+  <p class="checkpoint">Checkpoint: show your teacher three clean laps through the hoop.</p>
+</section>
+
+<section id="m2">
+  <div class="sec-head"><div class="wp" aria-hidden="true"><b>2</b></div><div><h2>Mission 2: Recon sweep</h2><p>New Python: nested loops, saving photos, building filenames.</p></div></div>
+  <div class="prose">
+    <p>HQ needs photos of the enemy base. The drone flies to a photo point 1 m in front of the base, then turns a full circle on the spot, taking a photo every quarter turn: four photos, starting with the base itself. Then it flies home. HQ wants two runs.</p>
+    <p>That's a loop inside a loop. The <strong>outer loop</strong> counts runs. The <strong>inner loop</strong> counts photos.</p>
+  </div>
+
+  <div class="preview" data-preview="m2">
+    <canvas role="img" aria-label="Top-down chart: the drone flies to the photo point, turns a full circle taking four photos, returns home, and repeats for a second run."></canvas>
+    <div class="pv-side">
+      <h3>Flight preview</h3>
+      <div class="pv-now">Press Play. Watch photo restart at 1 on run 2.</div>
+      <dl class="pv-vars"></dl>
+      <div class="pv-ctrl"><button type="button" class="btn-main pv-play">Play preview</button><button type="button" class="btn-line pv-reset">Restart</button></div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How nested loops work</h3>
+    <pre class="snip py">run = 1
+while run &lt;= 2:
+    photo = 1
+    while photo &lt;= 4:
+        print("Run " + str(run) + ", photo " + str(photo))
+        photo = photo + 1
+    run = run + 1</pre>
+    <p>The inner loop runs all the way through on every pass of the outer loop, so this prints 2 &times; 4 = 8 lines. Look where <code>photo = 1</code> sits: inside the outer loop, so the photo counter starts again at 1 on every run.</p>
+  </div>
+
+  <div class="note">
+    <h3>Taking a photo</h3>
+    <pre class="snip py">Image.fromarray(camera.frame).save("run1_photo1.jpg")</pre>
+    <p><code>camera.frame</code> is whatever the camera can see right now. This line saves it as a JPEG in the same folder as your code. Every photo needs a different name or it replaces the one before, so build the name from your counters:</p>
+    <pre class="snip py">filename = "run" + str(run) + "_photo" + str(photo) + ".jpg"    # run2_photo3.jpg</pre>
+    <p>The starter also sets <code>turn = 360 // photos_per_run</code>. <code>//</code> divides and keeps the whole number, so 4 photos gives turns of 90&deg;. Four turns of 90&deg; make a full circle, so the drone faces the base again and <code>move_back</code> takes it straight home.</p>
+  </div>
+
+  <div class="code" data-src="mission2_recon.py"></div>
+  <p class="lead-in">Run it from the terminal:</p>
+  <div class="term" data-label="Terminal"><script type="text/plain">cd ~/kestrel && python3 mission2_recon.py</script></div>
+
+  <h3>Your turn</h3>
+  <ul class="checks tasks">
+    <li><label><input type="checkbox"><span>Set <code>recon_distance</code> so the drone stops about 1 m in front of the enemy base.</span></label></li>
+    <li><label><input type="checkbox"><span>Run the starter as it is. The drone flies out and back twice without taking photos. Check the route is clear.</span></label></li>
+    <li><label><input type="checkbox"><span>Write the inner loop, following the comments in the code.</span></label></li>
+    <li><label><input type="checkbox"><span>Fly it, then open your code folder. You should have eight photos, from <code>run1_photo1.jpg</code> to <code>run2_photo4.jpg</code>.</span></label></li>
+    <li><label><input type="checkbox"><span>Change <code>photos_per_run</code> to 6. Predict the value of <code>turn</code> and the number of photos before you fly, then check.</span></label></li>
+  </ul>
+  <p class="checkpoint">Checkpoint: show your teacher your photos and say which one shows the enemy base best.</p>
+</section>
+
+<section id="m3">
+  <div class="sec-head"><div class="wp" aria-hidden="true"><b>3</b></div><div><h2>Mission 3: AI spotter</h2><p>New Python: using a function, searching text with <code>in</code>, tracking position with variables.</p></div></div>
+  <div class="prose">
+    <p>Something is hidden at the enemy base. Fly a route you design to a photo point in front of it, take one photo, and send it to an AI model that tells you what the object is. If the answer matches what HQ expects, the drone does a victory spin. Then it works out the way home by itself.</p>
+  </div>
+
+  <div class="preview" data-preview="m3">
+    <canvas role="img" aria-label="Top-down chart: the drone flies forward, left and forward to the photo point, photographs the target, waits for the AI answer, spins, then flies right and back to the launch pad."></canvas>
+    <div class="pv-side">
+      <h3>Flight preview</h3>
+      <div class="pv-now">Press Play. Watch x and y change after every move.</div>
+      <dl class="pv-vars"></dl>
+      <div class="pv-ctrl"><button type="button" class="btn-main pv-play">Play preview</button><button type="button" class="btn-line pv-reset">Restart</button></div>
+    </div>
+  </div>
+
+  <div class="note caution">
+    <h3>Connection check: do this before you fly</h3>
+    <p>The drone's Wi-Fi has no internet. For this mission your Pi needs the drone on one connection and internet on the other: an Ethernet cable to the class router, or a USB Wi-Fi adapter (Setup, steps 4 and 5).</p>
+    <p>Test the AI on the ground first, with a photo from Mission 2:</p>
+    <div class="term" data-label="Terminal"><script type="text/plain">cd ~/kestrel && python3 ai_vision.py run1_photo1.jpg</script></div>
+    <p>If it prints <code>AI says:</code> and an answer, you're ready. If it prints <code>AI ERROR:</code>, read the reason and fix that first.</p>
+  </div>
+
+  <div class="note">
+    <h3>Get the AI helper</h3>
+    <p><code>ai_vision.py</code> came with your mission files in Setup step 3. Keep it in the <code>kestrel</code> folder with your Mission 3 code. You don't need to change anything inside it.</p>
+    <p><button type="button" class="btn-main" data-download="ai_vision.py">Download ai_vision.py</button></p>
+  </div>
+
+  <div class="note">
+    <h3>Using a function someone else wrote</h3>
+    <pre class="snip py">from ai_vision import identify_object
+
+answer = identify_object("target.jpg", tello)
+print("AI says: " + answer)</pre>
+    <p>You give <code>identify_object</code> two things: the photo's filename and your drone. It gives back text, such as <code>plastic bottle</code>, which you store in <code>answer</code>. While it waits for the AI it keeps the drone hovering, because a Tello lands itself if it hears nothing for 15 seconds. If anything fails, it prints the reason and gives back <code>unknown</code>, so your drone can still get home.</p>
+    <p>To check the answer, <code>in</code> asks whether one piece of text appears inside another. <code>"bottle" in "plastic bottle"</code> is true.</p>
+  </div>
+
+  <div class="note">
+    <h3>Finding the way home</h3>
+    <p>A drone that knows how far it has flown can work out the way back. Navigators call this dead reckoning. Keep two variables: <code>x</code> is how far forward of home the drone is, <code>y</code> is how far left. Update one of them after every move:</p>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Move</th><th scope="col">Update</th></tr></thead>
+      <tbody>
+        <tr><td><code>tello.move_forward(150)</code></td><td><code>x = x + 150</code></td></tr>
+        <tr><td><code>tello.move_back(50)</code></td><td><code>x = x - 50</code></td></tr>
+        <tr><td><code>tello.move_left(120)</code></td><td><code>y = y + 120</code></td></tr>
+        <tr><td><code>tello.move_right(40)</code></td><td><code>y = y - 40</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>To get home, the drone does the opposite. If <code>y</code> is positive it's left of home, so it moves right by <code>y</code>. If <code>x</code> is positive it moves back by <code>x</code>. Because the code reads <code>x</code> and <code>y</code> instead of fixed numbers, it gets home from any route you design. Each move is accurate to a few centimetres, but the small errors add up, which is why real drones also use GPS or recognise landmarks.</p>
+  </div>
+
+  <div class="code" data-src="mission3_ai_return.py"></div>
+  <p class="lead-in">Run it from the terminal:</p>
+  <div class="term" data-label="Terminal"><script type="text/plain">cd ~/kestrel && python3 mission3_ai_return.py</script></div>
+
+  <h3>Your turn</h3>
+  <ul class="checks tasks">
+    <li><label><input type="checkbox"><span>Choose an object for the enemy base, such as a bottle, a teddy or a shoe, and set <code>target_word</code> to match. Put it on a box or stool about 1 m beyond your photo point so it fills the camera's view.</span></label></li>
+    <li><label><input type="checkbox"><span>Design a route with at least three legs, one of them sideways. Sketch it on paper and work out what <code>x</code> and <code>y</code> will be at the photo point.</span></label></li>
+    <li><label><input type="checkbox"><span>Add your legs to the code, updating <code>x</code> or <code>y</code> after every move. When the drone reaches the photo point, check the printed values match your sketch.</span></label></li>
+    <li><label><input type="checkbox"><span>Write the <code>if</code>/<code>else</code> for the AI's answer: a victory spin if the target is confirmed, a head shake if not.</span></label></li>
+    <li><label><input type="checkbox"><span>Finish the automatic return by adding the missing <code>if</code> statements. Then change your route, including a leg to the right. Does the drone still get home without you touching the return code?</span></label></li>
+    <li><label><input type="checkbox"><span>Fly the full mission. Record the AI's answer and how far from the launch pad the drone landed.</span></label></li>
+  </ul>
+  <p class="checkpoint">Checkpoint: show your teacher a full mission with an AI answer and a landing within 50 cm of the launch pad.</p>
+</section>
+
+<section id="debrief">
+  <div class="sec-head"><div class="wp" aria-hidden="true"><b>D</b></div><div><h2>Debrief</h2><p>Check your understanding, then pick an extension.</p></div></div>
+  <h3>Quiz</h3>
+  <ol class="quiz" id="quiz"></ol>
+  <p class="score" id="quizScore" aria-live="polite"></p>
+  <p><button type="button" class="btn-line" id="quizReset">Reset the quiz</button></p>
+
+  <h3>Extensions</h3>
+  <div class="ext">
+    <article>
+      <h3>Faster every lap</h3>
+      <p>In Mission 1, set <code>speed = 30</code> before the loop. Each lap, add 20 to <code>speed</code> and call <code>tello.set_speed(speed)</code> (it accepts 10 to 100 cm per second). What's the fastest lap your drone can fly cleanly through the hoop?</p>
+    </article>
+    <article>
+      <h3>Two heights</h3>
+      <p>In Mission 2, take every photo twice: once at normal height, once 30 cm higher. Add <code>high</code> or <code>low</code> to each filename so nothing gets overwritten, and make sure the drone ends each sweep at its starting height.</p>
+    </article>
+    <article>
+      <h3>Mission report</h3>
+      <p>In Mission 3, save the AI's answer to a text file after it arrives:</p>
+      <pre class="snip py">report = open("mission_report.txt", "w")
+report.write("Target: " + answer)
+report.close()</pre>
+    </article>
+    <article>
+      <h3>Two targets</h3>
+      <p>Fly to a second photo point after the first, identify a second object, then fly home. Your return code shouldn't need a single change. Explain why to your teacher.</p>
+    </article>
+  </div>
+
+  <details class="teacher">
+    <summary>Teacher notes: room, Pis and AI setup</summary>
+    <h3>Equipment per pair</h3>
+    <ul>
+      <li>Tello or Tello EDU with prop guards, plus two charged batteries (about 13 minutes of flight each).</li>
+      <li>Raspberry Pi 5 running Kali. For Mission 3, also an Ethernet cable to a LAN port on the class router or a switch, or a USB Wi-Fi adapter.</li>
+    </ul>
+    <h3>The room</h3>
+    <ul>
+      <li>A clear zone of about 5 m by 3 m, no ceiling fans, no air conditioning blowing across it. The Tello holds position by watching the floor, so it needs a matte, patterned surface and even light; plain shiny floors cause drift.</li>
+      <li>Tape a launch pad. Stand the hoop 150 cm ahead on the pad's centre line, with at least 1.5 m clear on the right for the return leg. Mark the Mission 2 photo point 200 cm ahead and put the enemy base about 1 m beyond it.</li>
+      <li>Students set <code>climb</code> from the hover height they measure in Mission 0, so the hoop centre can sit anywhere from about 1.1 to 1.6 m.</li>
+    </ul>
+    <h3>The Pis</h3>
+    <ul>
+      <li>Run Setup steps 1 and 2 on every Pi before the first drone lesson. Step 1 takes a few MB from PyPI, plus PyAV's video libraries from the Kali mirror if they aren't already installed.</li>
+      <li>A Pi 5 has one built-in Wi-Fi radio. Without a USB adapter, joining the drone takes the Pi off the class Wi-Fi, so remote management only reaches it over Ethernet until the student runs <code>nmcli connection down tello</code>.</li>
+      <li>Kali has no firewall rules by default. If your Pis use lockdown or firewall rules, they must allow traffic to 192.168.10.1 and incoming UDP 8890 (drone status) and 11111 (video). Otherwise <code>connect()</code> fails with "Did not receive a state packet from the Tello", or the camera fails with "Failed to grab video frames". Mission 3 also needs internet, so lift any internet block for that lesson.</li>
+    </ul>
+    <h3>OpenAI</h3>
+    <ul>
+      <li>Use an OpenAI project key with a monthly budget cap. Setup step 2 stores it in <code>/etc/environment</code>; pasting it into <code>API_KEY</code> in <code>ai_vision.py</code> also works. Students can read it either way, so the budget cap is your protection.</li>
+      <li>The helper sends one low-detail photo per call to <code>gpt-4.1-mini</code>. If OpenAI retires that model, change the <code>MODEL</code> line in <code>ai_vision.py</code> to any current model that accepts images.</li>
+      <li>Students never write lists, dictionaries or try/except: the request structure and error handling live in <code>ai_vision.py</code>, which returns plain text.</li>
+    </ul>
+    <h3>Solutions</h3>
+    <p>Worked solutions for Missions 1 to 3 are in separate <code>_SOLUTION.py</code> files, not on this page.</p>
+  </details>
+</section>
+
+</main>
+
+<footer class="wrap">Operation Kestrel. Built by Digital Vector for Year 9 Digital Technologies. Drone code uses the djitellopy library; Mission 3 uses the OpenAI API.</footer>
+
+<script type="text/plain" id="src-mission0_preflight.py">
+# Operation Kestrel - Mission 0: Pre-flight check
+# Connect to the drone, check the battery, take off, test a few moves, land.
+
+from djitellopy import Tello
+import time
+
+tello = Tello()
+tello.connect()
+
+battery = tello.get_battery()
+print("Battery: " + str(battery) + "%")
+
+if battery < 50:
+    print("Battery too low for a mission. Swap the battery and try again.")
+else:
+    print("Battery OK. Taking off!")
+    tello.takeoff()
+    time.sleep(2)                      # hover for 2 seconds
+    tello.move_up(30)                  # climb 30 cm
+    tello.rotate_clockwise(90)         # quarter turn right
+    tello.rotate_counter_clockwise(90) # and back again
+    tello.land()
+    print("Landed safely.")
+</script>
+<script type="text/plain" id="src-mission1_hoop.py">
+# Operation Kestrel - Mission 1: Hoop runs (while loop)
+# Name:
+
+from djitellopy import Tello
+
+# ---- Measure your flight area and set these numbers (all in cm) ----
+hoop_run = 300      # launch pad -> through the hoop -> about 150 cm past it
+side_step = 100     # sidestep so the drone flies back BESIDE the hoop
+climb = 30          # extra height to line up with the hoop's centre (20 or more)
+total_laps = 1      # start with 1 lap; change to 3 once your circuit works
+
+tello = Tello()
+tello.connect()
+print("Battery: " + str(tello.get_battery()) + "%")
+
+tello.takeoff()
+tello.move_up(climb)
+
+laps = 0
+while laps < total_laps:
+    # ---- YOUR CODE: one lap of the circuit ----
+    # 1. Fly forward through the hoop        (use hoop_run)
+    # 2. Sidestep right, out of the hoop's line (use side_step)
+    # 3. Fly back beside the hoop
+    # 4. Sidestep left to line up with the hoop again
+    # 5. After the line below, print which lap just finished
+
+    laps = laps + 1    # never delete this line: without it the loop never ends
+
+print("Laps flown: " + str(laps))
+tello.land()
+</script>
+<script type="text/plain" id="src-mission2_recon.py">
+# Operation Kestrel - Mission 2: Recon sweep (nested loops)
+# Name:
+
+from djitellopy import Tello
+from PIL import Image
+import time
+
+# ---- Set these for your flight area ----
+recon_distance = 200            # launch pad -> photo point, 1 m in front of the enemy base (cm)
+total_runs = 2                  # recon runs (outer loop)
+photos_per_run = 4              # photos in each sweep (inner loop)
+turn = 360 // photos_per_run    # degrees between photos, so the sweep ends facing the base
+
+tello = Tello()
+tello.connect()
+print("Battery: " + str(tello.get_battery()) + "%")
+
+tello.streamon()
+camera = tello.get_frame_read()
+time.sleep(2)                   # give the camera time to warm up
+
+tello.takeoff()
+
+run = 1
+while run <= total_runs:
+    print("Run " + str(run) + ": flying to the enemy base")
+    tello.move_forward(recon_distance)
+
+    # ---- YOUR CODE: the inner loop ----
+    # Take photos_per_run photos. For EACH photo:
+    #   wait 1 second (time.sleep)
+    #   build a filename like run1_photo2.jpg (use str() and +)
+    #   save the photo:   Image.fromarray(camera.frame).save(filename)
+    #   print the filename
+    #   turn clockwise by turn degrees
+    # The inner loop needs its own counter, and it must start
+    # again at 1 on every run.
+
+    tello.move_back(recon_distance)
+    print("Run " + str(run) + ": back at base")
+    run = run + 1
+
+tello.land()
+tello.end()
+</script>
+<script type="text/plain" id="src-mission3_ai_return.py">
+# Operation Kestrel - Mission 3: AI recon and automatic return
+# Name:
+# ai_vision.py must be saved in the same folder as this file.
+
+from djitellopy import Tello
+from PIL import Image
+import time
+from ai_vision import identify_object
+
+target_word = "bottle"      # what HQ thinks is hidden at the enemy base
+
+tello = Tello()
+tello.connect()
+print("Battery: " + str(tello.get_battery()) + "%")
+
+tello.streamon()
+camera = tello.get_frame_read()
+time.sleep(2)
+
+tello.takeoff()
+
+# The drone keeps track of where it is compared to home
+x = 0       # cm forward of home (behind home is negative)
+y = 0       # cm left of home (right of home is negative)
+
+# ---- The route to the photo point ----
+tello.move_forward(150)
+x = x + 150
+# YOUR CODE: add at least two more legs to reach the photo point.
+# After EVERY move, update x or y:
+#   forward adds to x, back takes away from x,
+#   left adds to y,    right takes away from y.
+
+print("At the photo point: x=" + str(x) + ", y=" + str(y))
+
+# ---- Photograph the target and ask the AI ----
+time.sleep(1)
+Image.fromarray(camera.frame).save("target.jpg")
+print("Photo taken. Asking the AI...")
+
+answer = identify_object("target.jpg", tello)
+print("AI says: " + answer)
+
+# YOUR CODE: if target_word is in answer, print "Target confirmed!"
+# and do a 360 degree victory spin. Otherwise print "Not the target."
+# and shake the drone's head (turn 30 right, 60 left, 30 right).
+
+# ---- Automatic return: work out the way home from x and y ----
+print("Returning home from x=" + str(x) + ", y=" + str(y))
+# YOUR CODE: two if statements that undo the sideways distance FIRST:
+#   y is 20 or more  -> the drone is left of home, so move right by y
+#   y is -20 or less -> the drone is right of home, so move left by -y
+# (Moves smaller than 20 cm aren't allowed - that's why we use 20.)
+
+if x >= 20:
+    tello.move_back(x)
+# YOUR CODE: one more if statement for when the drone is behind home
+# (x is -20 or less).
+
+tello.land()
+tello.end()
+print("Mission complete. Target was: " + answer)
+</script>
+<script type="text/plain" id="src-ai_vision.py">
+"""
+ai_vision.py  -  Operation Kestrel helper (Mission 3)
+
+STUDENTS: you do not need to edit this file.
+Save it in the SAME folder as your mission code, then use:
+
+    from ai_vision import identify_object
+    answer = identify_object("target.jpg", tello)
+
+It sends your photo to OpenAI and gives back a short answer such as
+"teddy bear". While it waits, it keeps the drone hovering (a Tello
+lands by itself if it hears nothing for 15 seconds). If anything goes
+wrong, it prints the reason and returns "unknown" so your drone can
+still fly home.
+
+TEACHERS: set the API key once on each Pi (Setup step 2 in the lab
+adds OPENAI_API_KEY to /etc/environment), or paste it into API_KEY below.
+Test without a drone:   python3 ai_vision.py some_photo.jpg
+"""
+
+import base64
+import os
+import sys
+import threading
+
+API_KEY = ""                 # leave empty to use the OPENAI_API_KEY environment variable
+MODEL = "gpt-4.1-mini"       # any OpenAI model that accepts images; change here if it is retired
+QUESTION = ("What is the main object in this photo? "
+            "Reply with only its name in 1 to 4 lowercase words, no full stop.")
+WAIT_LIMIT = 12              # seconds before giving up on the AI
+
+
+def _keep_hovering(tello, stop):
+    # A zero-speed rc command tells the drone to hold position and resets its 15 s auto-land timer.
+    while not stop.is_set():
+        try:
+            tello.send_rc_control(0, 0, 0, 0)
+        except Exception:
+            pass
+        stop.wait(2)
+
+
+def _ask_openai(filename):
+    try:
+        from openai import OpenAI
+        import openai
+    except ImportError:
+        print("AI ERROR: the openai package is missing. Run Setup step 1 in the lab.")
+        return "unknown"
+
+    key = API_KEY or os.environ.get("OPENAI_API_KEY", "")
+    if not key:
+        print("AI ERROR: no API key. Ask your teacher to add the key to this Pi (Setup step 2).")
+        return "unknown"
+
+    if not os.path.exists(filename):
+        print("AI ERROR: can't find the photo '" + filename + "'. Did the photo line run?")
+        return "unknown"
+
+    with open(filename, "rb") as photo_file:
+        photo_b64 = base64.b64encode(photo_file.read()).decode("ascii")
+
+    try:
+        client = OpenAI(api_key=key, timeout=WAIT_LIMIT, max_retries=1)
+        response = client.responses.create(
+            model=MODEL,
+            input=[{
+                "role": "user",
+                "content": [
+                    {"type": "input_text", "text": QUESTION},
+                    {"type": "input_image",
+                     "image_url": "data:image/jpeg;base64," + photo_b64,
+                     "detail": "low"},
+                ],
+            }],
+            max_output_tokens=30,
+        )
+        answer = (response.output_text or "").strip().strip(".").lower()
+        return answer if answer else "unknown"
+    except openai.APITimeoutError:
+        print("AI ERROR: OpenAI took longer than " + str(WAIT_LIMIT) + " seconds to answer.")
+    except openai.APIConnectionError:
+        print("AI ERROR: can't reach OpenAI. This Pi needs internet AND the drone's Wi-Fi "
+              "at the same time (see Setup step 4 in the lab).")
+    except openai.AuthenticationError:
+        print("AI ERROR: the API key was rejected. Tell your teacher.")
+    except openai.NotFoundError:
+        print("AI ERROR: the model '" + MODEL + "' isn't available. Change MODEL in ai_vision.py.")
+    except openai.RateLimitError:
+        print("AI ERROR: too many requests or the account is out of credit. Wait a minute or tell your teacher.")
+    except Exception as problem:
+        print("AI ERROR: " + str(problem))
+    return "unknown"
+
+
+def identify_object(filename, tello=None):
+    """Return a short lowercase name for the main object in the photo, or "unknown"."""
+    stop = threading.Event()
+    hover = None
+    if tello is not None:
+        hover = threading.Thread(target=_keep_hovering, args=(tello, stop), daemon=True)
+        hover.start()
+    try:
+        return _ask_openai(filename)
+    finally:
+        stop.set()
+        if hover is not None:
+            hover.join(timeout=3)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python3 ai_vision.py photo.jpg")
+    else:
+        print("AI says: " + identify_object(sys.argv[1]))
+</script>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------------- theme ---------------- */
+  var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  var toggle = document.getElementById("themeToggle");
+  function isDark() {
+    var t = root.getAttribute("data-theme");
+    return t ? t === "dark" : darkQuery.matches;
+  }
+  function syncToggle() { toggle.textContent = isDark() ? "Light chart" : "Dark chart"; }
+  toggle.addEventListener("click", function () {
+    root.setAttribute("data-theme", isDark() ? "light" : "dark");
+    syncToggle(); redrawAll();
+  });
+  if (darkQuery.addEventListener) darkQuery.addEventListener("change", function () { syncToggle(); redrawAll(); });
+  syncToggle();
+
+  /* ---------------- python highlighting ---------------- */
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  var TOKENS = /(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(from|import|while|if|elif|else|and|or|not|in|def|return|True|False|None|for|as|with|pass|break)\b|\b(print|str|int|open|len)\b(?=\s*\()|(\.)([A-Za-z_]\w*)(?=\s*\()|\b(\d+(?:\.\d+)?)\b/g;
+  function highlightLine(line) {
+    var out = "", last = 0, m;
+    TOKENS.lastIndex = 0;
+    while ((m = TOKENS.exec(line)) !== null) {
+      out += esc(line.slice(last, m.index));
+      if (m[1]) out += '<span class="t-com">' + esc(m[1]) + "</span>";
+      else if (m[2]) out += '<span class="t-str">' + esc(m[2]) + "</span>";
+      else if (m[3]) out += '<span class="t-kw">' + m[3] + "</span>";
+      else if (m[4]) out += '<span class="t-bi">' + m[4] + "</span>";
+      else if (m[6]) out += '.<span class="t-fn">' + m[6] + "</span>";
+      else if (m[7]) out += '<span class="t-num">' + m[7] + "</span>";
+      last = TOKENS.lastIndex;
+      if (m[0].length === 0) TOKENS.lastIndex++;
+    }
+    return out + esc(line.slice(last));
+  }
+
+  function sourceOf(name) {
+    var el = document.getElementById("src-" + name);
+    return el ? el.textContent.replace(/^\n/, "").replace(/\s+$/, "") + "\n" : "";
+  }
+
+  function copyText(text, btn) {
+    function done() { var old = btn.textContent; btn.textContent = "Copied"; setTimeout(function () { btn.textContent = old; }, 1400); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { btn.textContent = "Select and copy"; }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+
+  function download(name) {
+    var blob = new Blob([sourceOf(name)], { type: "text/x-python" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  document.querySelectorAll(".code[data-src]").forEach(function (box) {
+    var name = box.getAttribute("data-src");
+    var lines = sourceOf(name).replace(/\n$/, "").split("\n");
+    var inTodo = false, html = "";
+    lines.forEach(function (line, i) {
+      var trimmed = line.trim();
+      if (trimmed.indexOf("YOUR CODE") !== -1) inTodo = true;
+      else if (trimmed.charAt(0) !== "#") inTodo = false;
+      html += '<span class="ln' + (inTodo ? " todo" : "") + '" data-n="' + (i + 1) + '">' + (highlightLine(line) || " ") + "</span>";
+    });
+    box.innerHTML =
+      '<div class="code-bar"><span class="fname">' + esc(name) + "</span>" +
+      '<span class="btns"><button type="button" data-act="copy">Copy code</button>' +
+      '<button type="button" data-act="dl">Download ' + esc(name) + "</button></span></div>" +
+      '<pre tabindex="0" aria-label="' + esc(name) + ' code">' + html + "</pre>";
+    box.querySelector('[data-act="copy"]').addEventListener("click", function (e) { copyText(sourceOf(name), e.currentTarget); });
+    box.querySelector('[data-act="dl"]').addEventListener("click", function () { download(name); });
+  });
+  document.querySelectorAll("[data-download]").forEach(function (b) {
+    b.addEventListener("click", function () { download(b.getAttribute("data-download")); });
+  });
+  document.querySelectorAll("pre.snip.py").forEach(function (pre) {
+    pre.innerHTML = pre.textContent.split("\n").map(highlightLine).join("\n");
+  });
+
+  /* ---------------- terminal commands (Kali) ---------------- */
+  var FIELDS = { SSID: document.getElementById("ssid"), IFACE: document.getElementById("iface") };
+  var DEFAULTS = { SSID: "TELLO-XXXXXX", IFACE: "wlan0" };
+  function store(k, v) { try { localStorage.setItem("kestrel-" + k, v); } catch (e) {} }
+  function recall(k) { try { return localStorage.getItem("kestrel-" + k); } catch (e) { return null; } }
+  function fieldRaw(k) { var el = FIELDS[k]; return el ? el.value.trim() : ""; }
+  function shellSafe(v) { return v.replace(/'/g, "'\\''"); }
+  var terms = [];
+
+  function renderTerm(box) {
+    var pre = box.querySelector("pre");
+    if (!box.hasAttribute("data-tpl")) { pre.textContent = box._raw; return; }
+    pre.innerHTML = esc(box._raw).replace(/\{(SSID|IFACE)\}/g, function (_, k) {
+      var v = fieldRaw(k);
+      return '<mark class="' + (v ? "filled" : "") + '">' + esc(v || DEFAULTS[k]) + "</mark>";
+    });
+  }
+  function termText(box) {
+    return box._raw.replace(/\{(SSID|IFACE)\}/g, function (_, k) {
+      var v = fieldRaw(k) || DEFAULTS[k];
+      return k === "SSID" ? shellSafe(v) : v;
+    });
+  }
+  function flashButton(btn, text) {
+    var old = btn.getAttribute("data-label") || btn.textContent;
+    btn.setAttribute("data-label", old);
+    btn.textContent = text; btn.classList.add("done");
+    clearTimeout(btn._t);
+    btn._t = setTimeout(function () { btn.textContent = old; btn.classList.remove("done"); }, 1800);
+  }
+  function copyCommand(box, btn) {
+    var msg = box.querySelector(".term-msg");
+    if (box.hasAttribute("data-tpl") && !fieldRaw("SSID")) {
+      msg.textContent = "Type your drone's Wi-Fi name in the box above first.";
+      msg.hidden = false; FIELDS.SSID.focus(); return;
+    }
+    msg.hidden = true;
+    var text = termText(box);
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.top = "0"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (ok) flashButton(btn, "Copied");
+      else {
+        var r = document.createRange(); r.selectNodeContents(box.querySelector("pre"));
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        msg.textContent = "Selected. Press Ctrl+C to copy it."; msg.hidden = false;
+      }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { flashButton(btn, "Copied"); }, fallback);
+    } else fallback();
+  }
+
+  document.querySelectorAll(".term").forEach(function (box) {
+    var src = box.querySelector('script[type="text/plain"]');
+    box._raw = src.textContent.replace(/^\s*\n/, "").replace(/\s+$/, "");
+    box.innerHTML = '<div class="term-bar"><span>' + esc(box.getAttribute("data-label") || "Terminal") +
+      '</span><button type="button">Copy command</button></div><pre></pre><span class="term-msg" role="status" hidden></span>';
+    box.querySelector("pre").setAttribute("aria-label", "Terminal command");
+    box.querySelector("button").addEventListener("click", function (e) { copyCommand(box, e.currentTarget); });
+    renderTerm(box);
+    terms.push(box);
+  });
+
+  Object.keys(FIELDS).forEach(function (k) {
+    var el = FIELDS[k]; if (!el) return;
+    var saved = recall(k);
+    if (saved) el.value = saved;
+    el.addEventListener("input", function () {
+      if (k === "SSID") el.value = el.value.replace(/\s+/g, "");
+      store(k, el.value);
+      terms.forEach(function (b) {
+        if (b.hasAttribute("data-tpl")) { renderTerm(b); b.querySelector(".term-msg").hidden = true; }
+      });
+    });
+    el.addEventListener("change", function () { el.dispatchEvent(new Event("input")); });
+  });
+  terms.forEach(renderTerm);
+
+  var dlAll = document.getElementById("dlAll");
+  if (dlAll) dlAll.addEventListener("click", function () {
+    ["mission0_preflight.py", "mission1_hoop.py", "mission2_recon.py", "mission3_ai_return.py", "ai_vision.py"]
+      .forEach(function (name, i) { setTimeout(function () { download(name); }, i * 450); });
+    flashButton(dlAll, "Downloading 5 files");
+  });
+
+  /* ---------------- flight previews ---------------- */
+  function cssVar(n) { return getComputedStyle(root).getPropertyValue(n).trim(); }
+  var DISPLAY = cssVar("--display") || "sans-serif";
+
+  function V(vars, now) { return { k: "v", vars: vars, now: now, dur: 0 }; }
+  function TAKEOFF() { return { k: "alt", to: 1, dur: 1100, now: "tello.takeoff()" }; }
+  function LAND() { return { k: "alt", to: 0, dur: 1100, now: "tello.land()" }; }
+  function MV(fwd, left, now) { return { k: "mv", fwd: fwd, left: left, dur: Math.max(550, Math.sqrt(fwd * fwd + left * left) / 0.21), now: now }; }
+  function ROT(deg, now) { return { k: "rot", deg: deg, dur: Math.abs(deg) * 6.5, now: now }; }
+  function PHOTO(file, now) { return { k: "photo", file: file, dur: 800, now: now }; }
+  function THINK(result, now) { return { k: "think", result: result, dur: 2800, now: now }; }
+  function WAIT(ms, now) { return { k: "wait", dur: ms, now: now }; }
+
+  var CONFIGS = {
+    m1: {
+      box: { x0: -70, x1: 385, y0: -175, y1: 115 },
+      order: ["hoop_run", "side_step", "total_laps", "laps"],
+      objects: [
+        { kind: "pad", x: 0, y: 0, label: "Launch pad" },
+        { kind: "hoop", x: 150, y: 0, w: 80, label: "Hoop" }
+      ],
+      build: function () {
+        var s = [V({ hoop_run: 300, side_step: 100, total_laps: 3, laps: "–" }, "hoop_run = 300 ... total_laps = 3"),
+                 TAKEOFF(), WAIT(500, "tello.move_up(climb)"), V({ laps: 0 }, "laps = 0")];
+        for (var lap = 0; lap < 3; lap++) {
+          s.push(WAIT(650, "while laps < total_laps:   # " + lap + " < 3 is True"));
+          s.push(MV(300, 0, "tello.move_forward(hoop_run)"));
+          s.push(MV(0, -100, "tello.move_right(side_step)"));
+          s.push(MV(-300, 0, "tello.move_back(hoop_run)"));
+          s.push(MV(0, 100, "tello.move_left(side_step)"));
+          s.push(V({ laps: lap + 1 }, "laps = laps + 1"));
+          s.push(WAIT(500, 'print("Lap ' + (lap + 1) + ' done")'));
+        }
+        s.push(WAIT(900, "while laps < total_laps:   # 3 < 3 is False, loop ends"));
+        s.push(LAND());
+        return s;
+      }
+    },
+    m2: {
+      box: { x0: -70, x1: 445, y0: -150, y1: 150 },
+      order: ["run", "photo", "turn", "filename"],
+      objects: [
+        { kind: "pad", x: 0, y: 0, label: "Launch pad" },
+        { kind: "point", x: 200, y: 0, label: "Photo point" },
+        { kind: "base", x: 300, y: -60, w: 110, h: 120, label: "Enemy base" }
+      ],
+      build: function () {
+        var s = [V({ run: "–", photo: "–", turn: 90, filename: "–" }, "turn = 360 // photos_per_run   # 90"), TAKEOFF(), V({ run: 1 }, "run = 1")];
+        for (var r = 1; r <= 2; r++) {
+          s.push(WAIT(650, "while run <= total_runs:   # " + r + " <= 2 is True"));
+          s.push(MV(200, 0, "tello.move_forward(recon_distance)"));
+          s.push(V({ photo: 1 }, "photo = 1   # restarts on every run"));
+          s.push(WAIT(450, ""));
+          for (var p = 1; p <= 4; p++) {
+            var f = "run" + r + "_photo" + p + ".jpg";
+            s.push(WAIT(550, "while photo <= photos_per_run:   # " + p + " <= 4 is True"));
+            s.push(V({ filename: f }, 'filename = "run" + str(run) + "_photo" + str(photo) + ".jpg"'));
+            s.push(PHOTO(f, "Image.fromarray(camera.frame).save(filename)"));
+            s.push(ROT(90, "tello.rotate_clockwise(turn)"));
+            s.push(V({ photo: p + 1 }, "photo = photo + 1"));
+          }
+          s.push(WAIT(800, "while photo <= photos_per_run:   # 5 <= 4 is False"));
+          s.push(MV(-200, 0, "tello.move_back(recon_distance)"));
+          s.push(V({ run: r + 1 }, "run = run + 1"));
+        }
+        s.push(WAIT(900, "while run <= total_runs:   # 3 <= 2 is False, loop ends"));
+        s.push(LAND());
+        return s;
+      }
+    },
+    m3: {
+      box: { x0: -70, x1: 445, y0: -95, y1: 235 },
+      order: ["x", "y", "target_word", "answer"],
+      objects: [
+        { kind: "pad", x: 0, y: 0, label: "Launch pad" },
+        { kind: "point", x: 250, y: 120, label: "Photo point" },
+        { kind: "base", x: 305, y: 55, w: 110, h: 130, label: "Enemy base" },
+        { kind: "target", x: 345, y: 120 }
+      ],
+      build: function () {
+        return [
+          V({ x: "–", y: "–", target_word: '"bottle"', answer: "–" }, 'target_word = "bottle"'),
+          TAKEOFF(),
+          V({ x: 0, y: 0 }, "x = 0 and y = 0   # home"),
+          WAIT(500, ""),
+          MV(150, 0, "tello.move_forward(150)"), V({ x: 150 }, "x = x + 150"), WAIT(450, ""),
+          MV(0, 120, "tello.move_left(120)"), V({ y: 120 }, "y = y + 120"), WAIT(450, ""),
+          MV(100, 0, "tello.move_forward(100)"), V({ x: 250 }, "x = x + 100"), WAIT(450, ""),
+          WAIT(500, "time.sleep(1)"),
+          PHOTO("target.jpg", 'Image.fromarray(camera.frame).save("target.jpg")'),
+          THINK("plastic bottle", 'answer = identify_object("target.jpg", tello)'),
+          V({ answer: '"plastic bottle"' }, 'print("AI says: " + answer)'), WAIT(700, ""),
+          WAIT(900, "if target_word in answer:   # True"),
+          ROT(360, "tello.rotate_clockwise(360)   # victory spin"),
+          WAIT(900, "if y >= 20:   # 120 >= 20 is True"),
+          MV(0, -120, "tello.move_right(y)"),
+          WAIT(900, "if x >= 20:   # 250 >= 20 is True"),
+          MV(-250, 0, "tello.move_back(x)"),
+          LAND()
+        ];
+      }
+    }
+  };
+
+  var previews = [];
+  function redrawAll() { previews.forEach(function (p) { p.draw(); }); }
+
+  function Preview(el, cfg) {
+    var canvas = el.querySelector("canvas"), ctx = canvas.getContext("2d");
+    var nowEl = el.querySelector(".pv-now"), varsEl = el.querySelector(".pv-vars");
+    var playBtn = el.querySelector(".pv-play"), resetBtn = el.querySelector(".pv-reset");
+    var introText = nowEl.textContent;
+    var W = 0, H = 0, scale = 1, steps, idx, stepT, st, from, playing = false, raf = 0, lastTs = 0, finished = false;
+    var varEls = {};
+
+    varsEl.innerHTML = "";
+    cfg.order.forEach(function (name) {
+      var row = document.createElement("div");
+      row.innerHTML = "<dt>" + name + "</dt><dd>–</dd>";
+      varsEl.appendChild(row);
+      varEls[name] = row.querySelector("dd");
+    });
+
+    function reset() {
+      steps = cfg.build(); idx = 0; stepT = 0; finished = false;
+      st = { x: 0, y: 0, h: 0, alt: 0, trail: [[0, 0]], flash: 0, flashFile: "", think: 0, tag: "", tagT: 0, rotor: 0 };
+      from = null;
+      cfg.order.forEach(function (n) { varEls[n].textContent = "–"; varEls[n].classList.remove("flash"); });
+      nowEl.textContent = introText;
+      playBtn.textContent = "Play preview";
+    }
+
+    function setVar(name, val) {
+      var dd = varEls[name]; if (!dd) return;
+      dd.textContent = String(val);
+      dd.classList.add("flash");
+      setTimeout(function () { dd.classList.remove("flash"); }, 700);
+    }
+
+    function beginStep(s) {
+      if (s.now) nowEl.textContent = s.now;
+      from = { x: st.x, y: st.y, h: st.h, alt: st.alt };
+      if (s.k === "v") Object.keys(s.vars).forEach(function (n) { setVar(n, s.vars[n]); });
+      if (s.k === "photo") { st.flashFile = s.file; }
+      if (s.k === "think") { st.tag = "Asking the AI..."; st.tagT = s.dur; }
+    }
+
+    function applyStep(s, p) {
+      var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      if (s.k === "alt") st.alt = from.alt + (s.to - from.alt) * e;
+      else if (s.k === "mv") {
+        var r = from.h * Math.PI / 180;
+        var dx = s.fwd * Math.cos(r) + s.left * Math.sin(r);
+        var dy = -s.fwd * Math.sin(r) + s.left * Math.cos(r);
+        st.x = from.x + dx * e; st.y = from.y + dy * e;
+        var last = st.trail[st.trail.length - 1];
+        if (Math.abs(last[0] - st.x) + Math.abs(last[1] - st.y) > 4) st.trail.push([st.x, st.y]);
+      } else if (s.k === "rot") st.h = from.h + s.deg * e;
+      else if (s.k === "photo") st.flash = 1 - p;
+      else if (s.k === "think") {
+        st.think = p;
+        if (p > 0.78) st.tag = "AI says: " + s.result;
+      }
+    }
+
+    function endStep(s) {
+      applyStep(s, 1);
+      if (s.k === "rot") st.h = ((st.h % 360) + 360) % 360;
+      if (s.k === "mv") st.trail.push([st.x, st.y]);
+      if (s.k === "think") { st.think = 0; st.tagT = 1600; }
+      if (s.k === "photo") { st.flash = 0; st.tag = "Saved " + s.file; st.tagT = 900; }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      var dt = lastTs ? Math.min(64, ts - lastTs) : 16;
+      lastTs = ts;
+      st.rotor += dt * 0.05;
+      if (st.tagT > 0 && !(steps[idx] && steps[idx].k === "think")) { st.tagT -= dt; if (st.tagT <= 0) st.tag = ""; }
+      var budget = dt;
+      while (budget > 0 && idx < steps.length) {
+        var s = steps[idx];
+        if (stepT === 0) beginStep(s);
+        var need = s.dur - stepT;
+        if (budget >= need) { budget -= Math.max(need, 0); stepT = 0; endStep(s); idx++; if (s.dur === 0) continue; }
+        else { stepT += budget; budget = 0; applyStep(s, stepT / s.dur); }
+      }
+      draw();
+      if (idx >= steps.length) {
+        playing = false; finished = true;
+        nowEl.textContent = "Mission complete. Landed at the launch pad.";
+        playBtn.textContent = "Play again";
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    }
+
+    function play() {
+      if (finished) reset();
+      if (playing) { playing = false; cancelAnimationFrame(raf); playBtn.textContent = "Resume"; return; }
+      playing = true; lastTs = 0; playBtn.textContent = "Pause";
+      raf = requestAnimationFrame(tick);
+    }
+
+    function size() {
+      var b = cfg.box, cw = canvas.clientWidth || 600;
+      W = cw; H = Math.round(cw * (b.y1 - b.y0) / (b.x1 - b.x0));
+      var dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      canvas.style.height = H + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      scale = W / (b.x1 - b.x0);
+    }
+    function sx(x) { return (x - cfg.box.x0) * scale; }
+    function sy(y) { return (cfg.box.y1 - y) * scale; }
+
+    function label(text, x, y, color, align) {
+      ctx.font = "600 13px " + DISPLAY;
+      ctx.fillStyle = color; ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, x, y);
+    }
+    function tag(text, x, y, bg, fg) {
+      ctx.font = "600 13px " + DISPLAY;
+      var w = ctx.measureText(text).width + 16, h = 24;
+      var left = Math.max(4, Math.min(W - w - 4, x - w / 2)), top = Math.max(4, y - h);
+      ctx.fillStyle = bg; roundRect(left, top, w, h, 4); ctx.fill();
+      ctx.fillStyle = fg; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, left + 8, top + h / 2 + 1);
+    }
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function draw() {
+      if (!W) size();
+      var paper = cssVar("--paper"), grid = cssVar("--grid"), ink = cssVar("--ink"), muted = cssVar("--muted");
+      var blue = cssVar("--blue"), mag = cssVar("--magenta"), amber = cssVar("--amber"), card = cssVar("--card");
+      var b = cfg.box;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = paper; ctx.fillRect(0, 0, W, H);
+
+      // grid: 50 cm squares, metre lines heavier
+      for (var gx = Math.ceil(b.x0 / 50) * 50; gx <= b.x1; gx += 50) {
+        ctx.strokeStyle = grid; ctx.lineWidth = gx % 100 === 0 ? 1.2 : 0.6; ctx.globalAlpha = gx % 100 === 0 ? 1 : 0.6;
+        ctx.beginPath(); ctx.moveTo(sx(gx), 0); ctx.lineTo(sx(gx), H); ctx.stroke();
+      }
+      for (var gy = Math.ceil(b.y0 / 50) * 50; gy <= b.y1; gy += 50) {
+        ctx.strokeStyle = grid; ctx.lineWidth = gy % 100 === 0 ? 1.2 : 0.6; ctx.globalAlpha = gy % 100 === 0 ? 1 : 0.6;
+        ctx.beginPath(); ctx.moveTo(0, sy(gy)); ctx.lineTo(W, sy(gy)); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // scale bar
+      var sbx = W - 16 - 100 * scale, sby = H - 16;
+      ctx.strokeStyle = ink; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sbx, sby - 5); ctx.lineTo(sbx, sby); ctx.lineTo(sbx + 100 * scale, sby); ctx.lineTo(sbx + 100 * scale, sby - 5); ctx.stroke();
+      label("1 m", sbx + 50 * scale, sby - 11, ink);
+      // forward arrow
+      label("Forward", 44, 16, muted, "center");
+      ctx.strokeStyle = muted; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(14, 30); ctx.lineTo(74, 30); ctx.lineTo(67, 25); ctx.moveTo(74, 30); ctx.lineTo(67, 35); ctx.stroke();
+
+      // objects
+      cfg.objects.forEach(function (o) {
+        var x = sx(o.x), y = sy(o.y);
+        if (o.kind === "pad") {
+          ctx.strokeStyle = blue; ctx.lineWidth = 2.5;
+          var pr = Math.max(18, 40 * scale);
+          ctx.beginPath(); ctx.arc(x, y, pr, 0, Math.PI * 2); ctx.stroke();
+          ctx.font = "700 " + Math.round(pr * 1.3) + "px " + DISPLAY;
+          ctx.fillStyle = blue; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.globalAlpha = 0.35;
+          ctx.fillText("H", x, y + 1); ctx.globalAlpha = 1;
+          label(o.label, x, y + pr + 13, blue);
+        } else if (o.kind === "hoop") {
+          var half = o.w / 2 * scale;
+          ctx.strokeStyle = blue; ctx.lineCap = "round"; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(x, y - half); ctx.lineTo(x, y + half); ctx.stroke();
+          ctx.fillStyle = blue;
+          ctx.beginPath(); ctx.arc(x, y - half - 6, 4, 0, Math.PI * 2); ctx.arc(x, y + half + 6, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.lineCap = "butt";
+          label(o.label, x, y - half - 22, blue);
+        } else if (o.kind === "point") {
+          ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+          ctx.strokeStyle = mag; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.strokeRect(-9, -9, 18, 18); ctx.restore();
+          ctx.setLineDash([]);
+          label(o.label, x, y + 36, mag);
+        } else if (o.kind === "base") {
+          var bx = sx(o.x), by = sy(o.y + o.h), bw = o.w * scale, bh = o.h * scale;
+          ctx.save(); ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.clip();
+          ctx.strokeStyle = amber; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.55;
+          for (var k = -bh; k < bw; k += 9) { ctx.beginPath(); ctx.moveTo(bx + k, by + bh); ctx.lineTo(bx + k + bh, by); ctx.stroke(); }
+          ctx.restore(); ctx.globalAlpha = 1;
+          ctx.strokeStyle = amber; ctx.lineWidth = 2.5; ctx.strokeRect(bx, by, bw, bh);
+          label(o.label, bx + bw / 2, by - 12, amber);
+        } else if (o.kind === "target") {
+          ctx.fillStyle = card; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
+        }
+      });
+
+      // trail
+      if (st.trail.length > 1) {
+        ctx.strokeStyle = mag; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(sx(st.trail[0][0]), sy(st.trail[0][1]));
+        for (var i = 1; i < st.trail.length; i++) ctx.lineTo(sx(st.trail[i][0]), sy(st.trail[i][1]));
+        ctx.lineTo(sx(st.x), sy(st.y)); ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      var dx = sx(st.x), dy = sy(st.y), a = st.h * Math.PI / 180;
+
+      // photo flash: the camera's 82 degree view
+      if (st.flash > 0) {
+        var len = 170 * scale;
+        ctx.fillStyle = amber; ctx.globalAlpha = 0.45 * st.flash;
+        ctx.beginPath(); ctx.moveTo(dx, dy); ctx.arc(dx, dy, len, a - 0.716, a + 0.716); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // AI thinking rings
+      if (st.think > 0) {
+        for (var ring = 0; ring < 3; ring++) {
+          var ph = (st.think * 3 + ring / 3) % 1;
+          ctx.strokeStyle = blue; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(dx, dy, 18 + ph * 46, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      drawDrone(dx, dy, a, ink, mag, card);
+      if (st.tag) tag(st.tag, dx, dy - 34, ink, paper);
+    }
+
+    function drawDrone(x, y, a, ink, mag, card) {
+      var s = 1 + 0.18 * st.alt, arm = 13 * s, rr = 7 * s;
+      if (st.alt > 0.01) {
+        ctx.fillStyle = ink; ctx.globalAlpha = 0.16 * st.alt;
+        ctx.beginPath(); ctx.ellipse(x + 7 * st.alt, y + 9 * st.alt, arm + 6, arm + 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.strokeStyle = ink; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-arm * 0.72, -arm * 0.72); ctx.lineTo(arm * 0.72, arm * 0.72);
+      ctx.moveTo(-arm * 0.72, arm * 0.72); ctx.lineTo(arm * 0.72, -arm * 0.72); ctx.stroke();
+      [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (c, n) {
+        var px = c[0] * arm * 0.72, py = c[1] * arm * 0.72;
+        ctx.fillStyle = card; ctx.strokeStyle = ink; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (st.alt > 0.01) {
+          var spin = reduceMotion ? n : st.rotor * (n % 2 ? 1 : -1);
+          ctx.strokeStyle = mag; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(px + Math.cos(spin) * rr, py + Math.sin(spin) * rr);
+          ctx.lineTo(px - Math.cos(spin) * rr, py - Math.sin(spin) * rr); ctx.stroke();
+        }
+      });
+      ctx.fillStyle = ink; roundRect(-7 * s, -6 * s, 14 * s, 12 * s, 3); ctx.fill();
+      ctx.fillStyle = mag;
+      ctx.beginPath(); ctx.moveTo(11 * s, 0); ctx.lineTo(5 * s, -4.5 * s); ctx.lineTo(5 * s, 4.5 * s); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    playBtn.addEventListener("click", play);
+    resetBtn.addEventListener("click", function () { playing = false; cancelAnimationFrame(raf); reset(); draw(); });
+    if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(); }).observe(canvas);
+    window.addEventListener("resize", function () { size(); draw(); });
+
+    reset(); size(); draw();
+    return { draw: draw };
+  }
+
+  document.querySelectorAll("[data-preview]").forEach(function (el) {
+    previews.push(Preview(el, CONFIGS[el.getAttribute("data-preview")]));
+  });
+
+  /* ---------------- quiz ---------------- */
+  var QUIZ = [
+    { q: "This loop controls the hoop runs. How many laps does the drone fly?<pre class='snip py'>laps = 0\nwhile laps &lt; 3:\n    print(\"Flying a lap\")\n    laps = laps + 1</pre>",
+      o: ["2", "3", "4", "It never stops"], a: 1,
+      e: "laps takes the values 0, 1 and 2 while the condition is true. When laps becomes 3, 3 &lt; 3 is false and the loop stops: 3 laps." },
+    { q: "What happens if you delete <code>laps = laps + 1</code> from the Mission 1 loop?",
+      o: ["The drone flies one lap and lands", "Python skips the loop", "laps stays at 0, so the drone keeps flying laps until something else stops it", "Python adds 1 automatically"], a: 2,
+      e: "Nothing changes laps, so laps &lt; total_laps stays true forever. That's why the safer version also checks the battery." },
+    { q: "Why add <code>and tello.get_battery() &gt; 25</code> to the Mission 1 loop?",
+      o: ["It makes the drone fly faster", "The loop stops early if the battery runs low, even if laps are left", "It charges the battery between laps", "It is needed for the hoop to work"], a: 1,
+      e: "With and, both parts must be true for another lap. A low battery makes the whole condition false, so the drone lands instead of starting a lap it can't finish." },
+    { q: "In Mission 2 the outer loop does 2 runs and the inner loop takes 4 photos per run. How many photos do you get?",
+      o: ["6", "8", "4", "2"], a: 1,
+      e: "The inner loop runs completely on every pass of the outer loop: 2 &times; 4 = 8 photos." },
+    { q: "A student puts <code>photo = 1</code> above the outer loop instead of inside it. What happens?",
+      o: ["Same result, 8 photos", "Run 1 takes 4 photos, but run 2 takes none", "The program crashes", "Every photo is called run1_photo1.jpg"], a: 1,
+      e: "After run 1, photo is 5. Nothing sets it back to 1, so on run 2 the condition photo &lt;= 4 is false straight away and the inner loop is skipped." },
+    { q: "<code>run</code> is 2 and <code>photo</code> is 3. Which line builds the filename <code>run2_photo3.jpg</code>?",
+      o: ["<code>\"run\" + run + \"_photo\" + photo + \".jpg\"</code>", "<code>\"run\" + str(run) + \"_photo\" + str(photo) + \".jpg\"</code>", "<code>\"run + str(run) + _photo + str(photo) + .jpg\"</code>", "<code>\"run2_photo3.jpg\"</code>"], a: 1,
+      e: "You can't join text and a number with +, so str() turns each number into text first. The last option only works for one photo; every other photo would get the same name." },
+    { q: "A student sets <code>photos_per_run = 3</code> but leaves <code>turn = 90</code>. What goes wrong on the way home?",
+      o: ["Nothing", "Only 2 photos are taken", "After 3 turns of 90&deg; the drone faces sideways, so move_back flies it the wrong way", "The drone flips"], a: 2,
+      e: "3 &times; 90&deg; = 270&deg;, so the drone ends up facing sideways. Using turn = 360 // photos_per_run always adds up to a full circle." },
+    { q: "Starting at home, the drone flies forward 150, left 100, forward 120, then right 40. Where is it now?",
+      o: ["x = 270, y = 60", "x = 270, y = 140", "x = 150, y = 60", "x = 310, y = 100"], a: 0,
+      e: "x = 150 + 120 = 270. y = 100 &minus; 40 = 60, because a move to the right takes away from y." },
+    { q: "Why does the return code use <code>if y &gt;= 20:</code> rather than <code>if y &gt; 0:</code>?",
+      o: ["20 is a lucky number", "A Tello can't move less than 20 cm, so a tiny move would stop the program with an error", "It saves battery", "y can't be smaller than 20"], a: 1,
+      e: "Moves must be between 20 and 500 cm. If y were 10, move_right(10) would raise an error. A gap under 20 cm is close enough to home anyway." },
+    { q: "While <code>identify_object</code> waits for the AI, it keeps sending the drone hover commands. Why?",
+      o: ["To take more photos", "A Tello lands by itself if it hears nothing for 15 seconds", "To charge the battery", "The AI needs the drone moving"], a: 1,
+      e: "Without a command for 15 seconds the Tello lands, which would leave it at the enemy base. The hover commands keep it in the air until the answer arrives." }
+  ];
+
+  var quizEl = document.getElementById("quiz"), scoreEl = document.getElementById("quizScore");
+  var answered = 0, correct = 0;
+  function buildQuiz() {
+    answered = 0; correct = 0; scoreEl.textContent = ""; quizEl.innerHTML = "";
+    QUIZ.forEach(function (item) {
+      var li = document.createElement("li");
+      li.innerHTML = '<div class="qtext">' + item.q + '</div><div class="opts"></div><div class="explain" hidden></div>';
+      var opts = li.querySelector(".opts"), ex = li.querySelector(".explain");
+      item.o.forEach(function (text, n) {
+        var btn = document.createElement("button");
+        btn.type = "button"; btn.innerHTML = text;
+        btn.addEventListener("click", function () {
+          var buttons = opts.querySelectorAll("button");
+          buttons.forEach(function (bb) { bb.disabled = true; });
+          buttons[item.a].classList.add("right");
+          if (n !== item.a) btn.classList.add("wrong"); else correct++;
+          answered++;
+          ex.hidden = false;
+          ex.innerHTML = (n === item.a ? '<b class="r">Correct.</b> ' : '<b class="w">Not quite.</b> ') + item.e;
+          if (answered === QUIZ.length) scoreEl.textContent = "You scored " + correct + " out of " + QUIZ.length + ".";
+        });
+        opts.appendChild(btn);
+      });
+      quizEl.appendChild(li);
+    });
+    quizEl.querySelectorAll("pre.snip.py").forEach(function (pre) {
+      pre.innerHTML = pre.textContent.split("\n").map(highlightLine).join("\n");
+    });
+  }
+  document.getElementById("quizReset").addEventListener("click", buildQuiz);
+  buildQuiz();
+})();
+
+</script>
+<!-- dv-legal:start (copyright notice and legal links; https://materials.teachingtools.dev/terms.html) -->
+<style id="dv-legal-style">
+#dv-legal,#dv-legal *{all:revert;box-sizing:border-box}
+#dv-legal{position:fixed;z-index:2147483000;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);margin:0;padding:4px 11px;border:0;border-radius:999px;background:rgba(15,18,26,.80);color:#f2f4f8;font:500 12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);opacity:.9;transition:opacity .2s}
+#dv-legal:hover,#dv-legal:focus-within{opacity:1}
+#dv-legal a{color:#a9dcff;text-decoration:underline;text-underline-offset:2px;font:inherit}
+#dv-legal a:hover{color:#fff}
+#dv-legal a:focus-visible,#dv-legal button:focus-visible{outline:2px solid #ffd166;outline-offset:2px;border-radius:3px}
+#dv-legal .dv-badge{display:none;cursor:pointer;margin:0;padding:0;border:0;background:none;color:inherit;font:600 14px/26px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:26px;height:26px;text-align:center}
+#dv-legal.dv-min{padding:0}
+#dv-legal.dv-min .dv-badge{display:block}
+#dv-legal.dv-min .dv-full{display:none}
+#dv-legal.dv-min.dv-open{padding:0 11px 0 0}
+#dv-legal.dv-min.dv-open .dv-full{display:inline}
+@media (max-width:560px){#dv-legal .dv-long{display:none}}
+@media print{#dv-legal{position:static!important;display:block;margin:12px auto;background:none;color:#000;box-shadow:none;opacity:1}#dv-legal a{color:#000}#dv-legal .dv-badge{display:none}#dv-legal .dv-full{display:inline!important}}
+</style>
+<div id="dv-legal" role="note" aria-label="Copyright and legal notices">
+<button type="button" class="dv-badge" aria-expanded="false" aria-label="Copyright and legal notices">©</button>
+<span class="dv-full">© 2026 Clarence Goh<span class="dv-long"> · Free for learning and teaching. Not for resale</span> · <a href="https://materials.teachingtools.dev/terms.html#terms" target="_blank" rel="noopener">Terms</a> · <a href="https://materials.teachingtools.dev/terms.html#privacy" target="_blank" rel="noopener">Privacy</a></span>
+</div>
+<script>
+/* Puts the notice in a screen corner with no buttons, text or icons under it, and moves it if that changes. */
+(function () {
+  var el = document.getElementById('dv-legal'); if (!el) return;
+  var badge = el.querySelector('.dv-badge');
+  var CORNERS = [['bottom', 8, 'left', 8], ['bottom', 8, 'right', 8], ['top', 8, 'right', 8], ['top', 8, 'left', 8]];
+  var INTERACTIVE = 'a,button,input,select,textarea,label,summary,details,[role=button],[role=link],[role=tab],[role=slider],[role=checkbox],[role=menuitem],[role=switch],[onclick],[contenteditable],[tabindex]';
+  var current = null, timer = 0, ZONE = 600;
+  function put(c) { el.style.top = el.style.bottom = el.style.left = el.style.right = 'auto'; el.style[c[0]] = c[1] + 'px'; el.style[c[2]] = c[3] + 'px'; }
+  function edgeSpots() {  /* corners first, then every 32px along each edge (used for the small badge) */
+    var W = window.innerWidth, H = window.innerHeight, out = CORNERS.slice(), x, y;
+    for (x = 40; x < W - 40; x += 32) { out.push(['bottom', 8, 'left', x]); out.push(['top', 8, 'left', x]); }
+    for (y = 40; y < H - 40; y += 32) { out.push(['bottom', y, 'left', 8]); out.push(['bottom', y, 'right', 8]); }
+    return out;
+  }
+  function hit(a, b) { return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }
+  function shown(n) {
+    if (n.checkVisibility) return n.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+    var s = getComputedStyle(n); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05;
+  }
+  function clipped(n, r) {  /* scrolled out of view inside a scrolling or clipped panel */
+    for (var p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+      var o = getComputedStyle(p); if (o.overflow === 'visible' && o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+      if (!hit(r, p.getBoundingClientRect())) return true;
+    } return false;
+  }
+  var EDGES = false;
+  function nearCorner(r, W, H) { return EDGES ? (r.left < 70 || r.right > W - 70 || r.top < 70 || r.bottom > H - 70) : ((r.left < ZONE || r.right > W - ZONE) && (r.top < 70 || r.bottom > H - 70)); }
+  function obstacles() {
+    var W = window.innerWidth, H = window.innerHeight, big = W * H * 0.3, out = [];
+    var all = document.body.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i]; if (n === el || el.contains(n)) continue;
+      var tag = n.tagName; if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'NOSCRIPT') continue;
+      var r = n.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.right < 0 || r.bottom < 0 || r.left > W || r.top > H || !nearCorner(r, W, H)) continue;
+      var area = r.width * r.height, solid = false;
+      if (tag === 'IFRAME' || tag === 'VIDEO' || tag === 'IMG' || tag === 'svg' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') solid = area < big || tag === 'IFRAME';
+      else if (n.matches(INTERACTIVE) && tag !== 'CANVAS') solid = area < big;
+      if (solid) { if (shown(n) && !clipped(n, r)) out.push(r); continue; }
+      for (var c = n.firstChild; c; c = c.nextSibling) {  /* the element's own text */
+        if (c.nodeType !== 3 || !/\S/.test(c.data)) continue;
+        if (!shown(n)) break;
+        var rg = document.createRange(); rg.selectNodeContents(c); var rs = rg.getClientRects();
+        for (var k = 0; k < rs.length; k++) if (rs[k].width > 0 && nearCorner(rs[k], W, H) && !clipped(n, rs[k])) out.push(rs[k]);
+      }
+    }
+    return out;
+  }
+  function score(c, obs) {
+    put(c); var b = el.getBoundingClientRect(), r = { left: b.left - 6, right: b.right + 6, top: b.top - 6, bottom: b.bottom + 6 }, s = 0;
+    for (var i = 0; i < obs.length; i++) if (hit(r, obs[i])) s++;
+    return s;
+  }
+  function choose(force) {
+    if (el.classList.contains('dv-open')) return;
+    EDGES = el.classList.contains('dv-min'); var obs = obstacles(); EDGES = false;
+    if (!force && current && score(current, obs) === 0) { put(current); return; }
+    obs = obstacles();
+    el.classList.remove('dv-min');
+    for (var k = 0; k < CORNERS.length; k++) if (score(CORNERS[k], obs) === 0) { current = CORNERS[k]; put(current); return; }
+    el.classList.add('dv-min'); EDGES = true; obs = obstacles(); EDGES = false;
+    var spots = edgeSpots(), best = spots[0], bs = 1e9;
+    for (k = 0; k < spots.length; k++) { var s = score(spots[k], obs); if (s < bs) { bs = s; best = spots[k]; } if (s === 0) break; }
+    current = best; put(best);
+  }
+  function soon(ms, force) { clearTimeout(timer); timer = setTimeout(function () { choose(force); }, ms); }
+  function setOpen(open) { el.classList.toggle('dv-open', open); badge.setAttribute('aria-expanded', open ? 'true' : 'false'); badge.textContent = open ? '\u00d7' : '\u00a9'; badge.setAttribute('aria-label', open ? 'Hide copyright and legal notices' : 'Copyright and legal notices'); }
+  badge.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!el.classList.contains('dv-open')); });
+  document.addEventListener('click', function (e) { if (!el.contains(e.target) && el.classList.contains('dv-open')) setOpen(false); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el.classList.contains('dv-open')) setOpen(false); });
+  window.addEventListener('resize', function () { soon(200, true); });
+  if (window.MutationObserver) new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!el.contains(m[i].target)) { soon(500, false); return; } })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
+  setInterval(function () { choose(false); }, 2500);
+  if (document.readyState === 'complete') choose(true); else window.addEventListener('load', function () { choose(true); });
+  setTimeout(function () { choose(true); }, 1200);
+})();
+</script>
+<!-- dv-legal:end -->
+</body>
+</html>

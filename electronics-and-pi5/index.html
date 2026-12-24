@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<!--
+  © 2026 Clarence Goh, trading as Digital Vector (ABN 24 536 830 970). All rights reserved.
+  This software is licensed, not sold, and is free to use for learning and teaching only.
+  You may not sell, copy, republish, modify, adapt, decompile, reverse-engineer or use any
+  part of it to train AI, in any form, without written permission from Digital Vector.
+  Open-source parts remain under their own licences.
+  Terms and privacy: https://materials.teachingtools.dev/terms.html   Contact: info@digitalvector.com.au
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Electric &amp; Electronic :: Digital Technologies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --vsc-bg:#1e1e1e;
+  --vsc-sidebar:#252526;
+  --vsc-activity:#2b2b30;
+  --vsc-tabbar:#2d2d2d;
+  --vsc-tab-active:#1e1e1e;
+  --vsc-tab-inactive:#2d2d2d;
+  --vsc-titlebar:#3c3c3c;
+  --vsc-border:#1a1a1a;
+  --vsc-text:#cccccc;
+  --vsc-dim:#858585;
+  --accent:#00e5ff;
+  --accent2:#b388ff;
+  --amber:#ffb347;
+  --hot:#ff3860;
+  --green:#4ec9b0;
+  --glow:0 0 14px rgba(0,229,255,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--vsc-bg);color:var(--vsc-text);
+  font-family:'JetBrains Mono',monospace;font-size:13px;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 2px,rgba(0,0,0,.09) 3px,rgba(0,0,0,0) 4px);
+  opacity:.4;mix-blend-mode:overlay;
+}
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;
+  background:radial-gradient(ellipse at 50% 0%,rgba(0,229,255,.05),transparent 55%);
+}
+
+/* ── IDE SHELL ── */
+.ide{display:flex;flex-direction:column;height:100vh}
+
+/* title bar */
+.titlebar{
+  height:34px;background:var(--vsc-titlebar);display:flex;align-items:center;
+  border-bottom:1px solid var(--vsc-border);flex:0 0 auto;padding:0 10px;gap:14px;
+}
+.traffic{display:flex;gap:8px}
+.traffic span{width:12px;height:12px;border-radius:50%;display:block}
+.dot-r{background:#ff5f57}.dot-y{background:#febc2e}.dot-g{background:#28c840}
+.menu{display:flex;gap:16px;color:#bdbdbd;font-size:12px;font-family:'Rajdhani',sans-serif;font-weight:600}
+.titletext{flex:1;text-align:center;font-size:12px;color:#c8c8c8;letter-spacing:.5px;font-family:'Rajdhani',sans-serif;font-weight:600}
+.titletext b{color:var(--accent);font-weight:700}
+
+/* workbench */
+.workbench{display:flex;flex:1 1 auto;min-height:0}
+
+/* activity bar */
+.activity{
+  width:50px;background:var(--vsc-activity);flex:0 0 auto;display:flex;flex-direction:column;
+  align-items:center;padding-top:8px;gap:4px;border-right:1px solid var(--vsc-border);
+}
+.act-ico{width:50px;height:46px;display:flex;align-items:center;justify-content:center;color:#8a8a8a;cursor:pointer;position:relative}
+.act-ico svg{width:24px;height:24px}
+.act-ico.active{color:#fff}
+.act-ico.active::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:var(--accent);box-shadow:var(--glow)}
+.act-ico:hover{color:#e6e6e6}
+.act-spacer{flex:1}
+
+/* sidebar */
+.sidebar{
+  width:240px;background:var(--vsc-sidebar);flex:0 0 auto;display:flex;flex-direction:column;
+  border-right:1px solid var(--vsc-border);
+}
+.sb-head{padding:11px 16px 8px;font-size:11px;letter-spacing:1.4px;color:var(--vsc-dim);text-transform:uppercase;display:flex;justify-content:space-between}
+.sb-project{padding:4px 12px;font-size:12px;font-weight:700;color:#dcdcdc;display:flex;align-items:center;gap:6px;letter-spacing:.5px;cursor:default}
+.sb-project .chev{color:var(--accent)}
+.tree{list-style:none;padding:2px 0 0}
+.tree li{
+  padding:5px 10px 5px 30px;font-size:12px;color:var(--vsc-text);cursor:pointer;
+  display:flex;align-items:center;gap:8px;border-left:2px solid transparent;
+  white-space:nowrap;overflow:hidden;
+}
+.tree li:hover{background:#2a2d2e}
+.tree li.active{background:#073f52;border-left-color:var(--accent)}
+.tree li svg{width:15px;height:15px;flex:0 0 auto}
+.tree li .nm{overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+.ext-mh{stroke:#ffb347!important}.ext-html{stroke:#00e5ff!important}
+.sb-foot{margin-top:auto;padding:12px 16px;border-top:1px solid var(--vsc-border)}
+.sb-foot .verse{font-family:'Rajdhani',sans-serif;font-size:12.5px;color:#9fe7d8;font-style:italic;line-height:1.45}
+.sb-foot .ref{font-size:11px;color:var(--vsc-dim);margin-top:3px}
+
+/* editor column */
+.editorcol{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;background:var(--vsc-bg)}
+
+/* tab strip */
+.tabstrip{display:flex;background:var(--vsc-tabbar);flex:0 0 auto;height:38px;border-bottom:1px solid var(--vsc-border);overflow-x:auto}
+.tabstrip::-webkit-scrollbar{height:0}
+.tab{
+  display:flex;align-items:center;gap:8px;padding:0 14px;height:38px;cursor:pointer;
+  background:var(--vsc-tab-inactive);color:#9d9d9d;border-right:1px solid var(--vsc-border);
+  font-size:12.5px;white-space:nowrap;position:relative;transition:color .15s,background .15s;
+}
+.tab .fi{width:15px;height:15px;flex:0 0 auto}
+.tab .x{margin-left:4px;color:#7a7a7a;font-size:14px;line-height:1;opacity:0;width:14px;text-align:center}
+.tab:hover .x{opacity:1}
+.tab:hover{color:#cfcfcf}
+.tab.active{background:var(--vsc-tab-active);color:#fff}
+.tab.active::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:var(--glow)}
+.tab.active .x{opacity:1}
+
+/* breadcrumb */
+.breadcrumb{
+  height:26px;display:flex;align-items:center;gap:6px;padding:0 16px;
+  font-size:11.5px;color:var(--vsc-dim);background:var(--vsc-bg);border-bottom:1px solid #262626;flex:0 0 auto;
+}
+.breadcrumb .sep{opacity:.6}
+.breadcrumb b{color:#b5b5b5;font-weight:500}
+
+/* editor area — holds header strip + iframe for each panel */
+.editorwrap{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
+.editor{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+
+/* panel = header strip + iframe */
+.panel{display:none;flex-direction:column;flex:1 1 auto;min-height:0;animation:fade .35s ease}
+.panel.active{display:flex}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* header strip above iframe */
+.phead{
+  flex:0 0 auto;padding:10px 18px 10px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(180deg,#1a1a1a,var(--vsc-bg));
+  border-bottom:1px solid #2a2a2a;
+}
+.tag{
+  display:inline-flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:1.8px;
+  text-transform:uppercase;color:var(--accent);border:1px solid rgba(0,229,255,.35);
+  padding:3px 10px;border-radius:3px;background:rgba(0,229,255,.06);font-family:'JetBrains Mono';
+  white-space:nowrap;
+}
+.phead-title{
+  font-family:'Orbitron',sans-serif;font-weight:900;font-size:17px;letter-spacing:.5px;
+  background:linear-gradient(90deg,#fff 0%,var(--accent) 70%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  white-space:nowrap;
+}
+.phead-sub{font-family:'Rajdhani',sans-serif;font-size:13.5px;color:#8eaab2;font-weight:500;flex:1 1 300px}
+.newtab{
+  display:inline-flex;align-items:center;gap:7px;text-decoration:none;
+  font-family:'JetBrains Mono';font-size:11px;color:#7a9aaa;
+  border:1px solid #2a3a40;padding:5px 11px;border-radius:4px;
+  background:#1a2830;white-space:nowrap;transition:color .15s,border-color .15s,background .15s;
+}
+.newtab:hover{color:var(--accent);border-color:rgba(0,229,255,.4);background:#0f2230}
+
+/* collapsible header */
+.collapse-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;border-radius:4px;border:1px solid #2a3a40;
+  background:#1a2830;color:#7a9aaa;cursor:pointer;flex:0 0 auto;
+  font-size:14px;line-height:1;transition:color .15s,background .15s,transform .25s;
+  margin-left:4px;user-select:none;
+}
+.collapse-btn:hover{color:var(--accent);background:#0f2230;border-color:rgba(0,229,255,.4)}
+.phead.collapsed .collapse-btn{transform:rotate(-90deg)}
+.phead.collapsed{padding:6px 18px}
+.phead.collapsed .phead-sub,
+.phead.collapsed .phead-title,
+.phead.collapsed .newtab{display:none}
+.phead.collapsed .tag{opacity:.7}
+
+/* loading overlay */
+.frame-wrap{flex:1 1 auto;min-height:0;position:relative}
+.loader{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--vsc-bg);z-index:2;gap:16px;pointer-events:none;transition:opacity .4s;
+}
+.loader.gone{opacity:0}
+.spin{
+  width:36px;height:36px;border:3px solid #2a2a2a;border-top-color:var(--accent);
+  border-radius:50%;animation:rotate 0.8s linear infinite;
+}
+@keyframes rotate{to{transform:rotate(360deg)}}
+.loader-label{font-family:'Rajdhani',sans-serif;font-size:14px;color:var(--vsc-dim);letter-spacing:1px}
+
+.frame-wrap iframe{
+  position:absolute;inset:0;width:100%;height:100%;border:none;
+  background:#fff;display:block;
+}
+
+/* minimap decoration */
+.minimap{width:68px;flex:0 0 auto;background:#1b1b1b;border-left:1px solid #262626;padding:10px 8px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.mm-line{height:3px;border-radius:2px;background:#2e2e2e}
+.mm-line.c{background:rgba(0,229,255,.35)}
+.mm-line.a{background:rgba(255,179,71,.35)}
+.mm-line.p{background:rgba(179,136,255,.35)}
+
+/* status bar */
+.statusbar{
+  height:24px;background:linear-gradient(90deg,#0a3a52,#0d2b3a);flex:0 0 auto;
+  display:flex;align-items:center;color:#cfeaf3;font-size:11.5px;
+  padding:0 6px;border-top:1px solid #062330;
+}
+.st{display:flex;align-items:center;gap:5px;padding:0 9px;height:100%;cursor:default}
+.st svg{width:13px;height:13px}
+.st.acc{background:rgba(0,229,255,.14)}
+.st.right{margin-left:auto}
+.st:hover{background:rgba(255,255,255,.06)}
+
+@media(max-width:900px){.sidebar{display:none}.minimap{display:none}.phead{padding:8px 12px}}
+@media(max-width:620px){.activity{display:none}.menu{display:none}}
+</style>
+</head>
+<body>
+<div class="ide">
+
+  <!-- TITLE BAR -->
+  <div class="titlebar">
+    <div class="traffic"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+    <div class="menu"><span>File</span><span>Edit</span><span>View</span><span>Run</span><span>Terminal</span><span>Help</span></div>
+    <div class="titletext"><b>electronics-and-pi5</b> &nbsp;—&nbsp; Electric &amp; Electronic &nbsp;—&nbsp; Visual Studio Code</div>
+    <div style="width:120px"></div>
+  </div>
+
+  <div class="workbench">
+
+    <!-- ACTIVITY BAR -->
+    <div class="activity">
+      <div class="act-ico active" title="Explorer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h6l2 2h10v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg>
+      </div>
+      <div class="act-ico" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div>
+      <div class="act-ico" title="Source Control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="8" r="2.4"/><path d="M6 8.4v7.2M8.2 7.2C12 7.2 15.6 7.6 15.6 10.4"/></svg></div>
+      <div class="act-ico" title="Run &amp; Debug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 4 14 8-14 8V4z"/></svg></div>
+      <div class="act-ico" title="Extensions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v3.5H21V21h-7v-7h3.5z"/></svg></div>
+      <div class="act-spacer"></div>
+      <div class="act-ico" title="Digital Technologies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4.5 13H11l-1 9 8.5-11H12l1-9z"/></svg></div>
+    </div>
+
+    <!-- SIDEBAR / EXPLORER -->
+    <div class="sidebar">
+      <div class="sb-head"><span>Explorer</span><span>⋯</span></div>
+      <div class="sb-project"><span class="chev">⌄</span> ELECTRONICS-AND-PI5</div>
+      <ul class="tree" id="tree">
+        <li data-i="0" class="active">
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.2" class="ext-mh"><path d="M4 1.5h5L12.5 5v9.5h-9z"/><path d="M9 1.5V5h3.5"/></svg>
+          <span class="nm">VOLTAGE — Electrical Safety.html</span>
+        </li>
+        <li data-i="1">
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.2" class="ext-mh"><path d="M4 1.5h5L12.5 5v9.5h-9z"/><path d="M9 1.5V5h3.5"/></svg>
+          <span class="nm">CIRCUIT CODEX — Components.html</span>
+        </li>
+        <li data-i="2">
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.2" class="ext-html"><path d="M4 1.5h5L12.5 5v9.5h-9z"/><path d="M9 1.5V5h3.5"/></svg>
+          <span class="nm">CIRCUIT FORGE — Electronics Lab.html</span>
+        </li>
+        <li data-i="3">
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.2" class="ext-html"><path d="M4 1.5h5L12.5 5v9.5h-9z"/><path d="M9 1.5V5h3.5"/></svg>
+          <span class="nm">piforge.html</span>
+        </li>
+      </ul>
+      <div class="sb-foot">
+        <div class="verse">"And God said, Let there be light: and there was light."</div>
+        <div class="ref">— Genesis 1:3</div>
+      </div>
+    </div>
+
+    <!-- EDITOR COLUMN -->
+    <div class="editorcol">
+
+      <!-- TAB STRIP -->
+      <div class="tabstrip" id="tabstrip">
+        <div class="tab active" data-i="0">
+          <svg class="fi" viewBox="0 0 16 16" fill="none" stroke="#ffb347" stroke-width="1.2"><path d="M4 1.5h5L12.5 5v9.5h-9z"/></svg>
+          <span>Electrical Safety</span><span class="x">×</span>
+        </div>
+        <div class="tab" data-i="1">
+          <svg class="fi" viewBox="0 0 16 16" fill="none" stroke="#ffb347" stroke-width="1.2"><path d="M4 1.5h5L12.5 5v9.5h-9z"/></svg>
+          <span>Electronic components</span><span class="x">×</span>
+        </div>
+        <div class="tab" data-i="2">
+          <svg class="fi" viewBox="0 0 16 16" fill="none" stroke="#00e5ff" stroke-width="1.2"><path d="M4 1.5h5L12.5 5v9.5h-9z"/></svg>
+          <span>Electronics Lab</span><span class="x">×</span>
+        </div>
+        <div class="tab" data-i="3">
+          <svg class="fi" viewBox="0 0 16 16" fill="none" stroke="#b388ff" stroke-width="1.2"><path d="M4 1.5h5L12.5 5v9.5h-9z"/></svg>
+          <span>Raspberry Pi Simulator</span><span class="x">×</span>
+        </div>
+      </div>
+
+      <!-- BREADCRUMB -->
+      <div class="breadcrumb">
+        <span>electronics-and-pi5</span>
+        <span class="sep">›</span>
+        <b id="crumbfile">Electrical Safety</b>
+      </div>
+
+      <!-- EDITOR + MINIMAP -->
+      <div class="editorwrap">
+        <div class="editor">
+
+          <!-- PANEL 0: Electrical Safety -->
+          <div class="panel active" data-i="0">
+            <div class="phead">
+              <span class="tag">⚡ MODULE 01</span>
+              <span class="phead-title">Electrical Safety</span>
+              <span class="phead-sub">Voltage, current, isolation and the habits of a safe maker — before a single wire touches a breadboard.</span>
+              <a class="newtab" href="https://clarence1979.github.io/electronics-and-pi5/safety.html" target="_blank" rel="noopener">↗ open in new tab</a>
+              <button class="collapse-btn" title="Collapse header">⌃</button>
+            </div>
+            <div class="frame-wrap">
+              <div class="loader" id="loader0"><div class="spin"></div><div class="loader-label">Loading resource…</div></div>
+              <iframe id="frame0"
+                src="https://clarence1979.github.io/electronics-and-pi5/safety.html"
+                title="Electrical Safety"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals">
+              </iframe>
+            </div>
+          </div>
+
+          <!-- PANEL 1: Electronic Components -->
+          <div class="panel" data-i="1">
+            <div class="phead">
+              <span class="tag" style="color:var(--amber);border-color:rgba(255,179,71,.4);background:rgba(255,179,71,.06)">⊟ MODULE 02</span>
+              <span class="phead-title" style="background:linear-gradient(90deg,#fff,var(--amber));-webkit-background-clip:text;background-clip:text">Electronic Components</span>
+              <span class="phead-sub">The CIRCUIT CODEX — resistor colour bands, component zoo, schematic symbols, and picking the right part.</span>
+              <a class="newtab" href="https://clarence1979.github.io/electronics-and-pi5/circuitcodex.html" target="_blank" rel="noopener">↗ open in new tab</a>
+              <button class="collapse-btn" title="Collapse header">⌃</button>
+            </div>
+            <div class="frame-wrap">
+              <div class="loader" id="loader1"><div class="spin"></div><div class="loader-label">Loading resource…</div></div>
+              <iframe id="frame1"
+                src="https://clarence1979.github.io/electronics-and-pi5/circuitcodex.html"
+                title="Electronic Components"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals">
+              </iframe>
+            </div>
+          </div>
+
+          <!-- PANEL 2: Circuit Forge Electronics Lab -->
+          <div class="panel" data-i="2">
+            <div class="phead">
+              <span class="tag">⌬ MODULE 03</span>
+              <span class="phead-title">Electronics Lab</span>
+              <span class="phead-sub">CIRCUIT FORGE — hands-on Year 9/10 electronics lab. Build, test and debug real circuits step by step.</span>
+              <a class="newtab" href="https://clarence1979.github.io/electronics-and-pi5/circuit-forge.html" target="_blank" rel="noopener">↗ open in new tab</a>
+              <button class="collapse-btn" title="Collapse header">⌃</button>
+            </div>
+            <div class="frame-wrap">
+              <div class="loader" id="loader2"><div class="spin"></div><div class="loader-label">Loading lab…</div></div>
+              <iframe id="frame2"
+                src="https://clarence1979.github.io/electronics-and-pi5/circuit-forge.html"
+                title="Circuit Forge Electronics Lab"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals">
+              </iframe>
+            </div>
+          </div>
+
+          <!-- PANEL 3: PI FORGE Raspberry Pi 5 + Python Physical Computing -->
+          <div class="panel" data-i="3">
+            <div class="phead">
+              <span class="tag" style="color:var(--accent2);border-color:rgba(179,136,255,.4);background:rgba(179,136,255,.06)">⬡ MODULE 04</span>
+              <span class="phead-title" style="background:linear-gradient(90deg,#fff,var(--accent2));-webkit-background-clip:text;background-clip:text">Raspberry Pi Simulator</span>
+              <span class="phead-sub">PI FORGE — Raspberry Pi 5 + Python physical computing lab. Virtual GPIO, gpiozero labs, zero risk infinite retries.</span>
+              <a class="newtab" href="https://clarence1979.github.io/electronics-and-pi5/piforge.html" target="_blank" rel="noopener">↗ open in new tab</a>
+              <button class="collapse-btn" title="Collapse header">⌃</button>
+            </div>
+            <div class="frame-wrap">
+              <div class="loader" id="loader3"><div class="spin"></div><div class="loader-label">Loading simulator…</div></div>
+              <iframe id="frame3"
+                src="https://clarence1979.github.io/electronics-and-pi5/piforge.html"
+                title="PI FORGE Raspberry Pi 5 Physical Computing"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals">
+              </iframe>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- MINIMAP -->
+        <div class="minimap" aria-hidden="true">
+          <div class="mm-line c" style="width:60%"></div><div class="mm-line" style="width:40%"></div>
+          <div class="mm-line a" style="width:75%"></div><div class="mm-line" style="width:30%"></div>
+          <div class="mm-line" style="width:55%"></div><div class="mm-line p" style="width:48%"></div>
+          <div class="mm-line c" style="width:68%"></div><div class="mm-line" style="width:35%"></div>
+          <div class="mm-line" style="width:62%"></div><div class="mm-line a" style="width:44%"></div>
+          <div class="mm-line p" style="width:70%"></div><div class="mm-line" style="width:28%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="statusbar">
+    <div class="st acc">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="8" r="2.4"/><path d="M6 8.4v7.2M8.2 7.2C12 7.2 15.6 7.6 15.6 10.4"/></svg>
+      main
+    </div>
+    <div class="st">⚡ 0 &nbsp;⚠ 0</div>
+    <div class="st" id="statfile">VOLTAGE — Electrical Safety.html</div>
+    <div class="st right">Spaces: 4</div>
+    <div class="st">UTF-8</div>
+    <div class="st">HTML</div>
+    <div class="st acc">Clarence Goh · Digital Technologies ⚡</div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var tabs    = document.querySelectorAll('.tab');
+  var panels  = document.querySelectorAll('.panel');
+  var treeLi  = document.querySelectorAll('#tree li');
+  var crumb   = document.getElementById('crumbfile');
+  var statfile= document.getElementById('statfile');
+  var names   = ['Electrical Safety','Electronic components','Electronics Lab','Raspberry Pi Simulator'];
+  var filenames=['VOLTAGE — Electrical Safety.html','CIRCUIT CODEX — Components.html','CIRCUIT FORGE — Electronics Lab.html','piforge.html'];
+
+  function activate(i){
+    i = parseInt(i,10);
+    tabs.forEach(function(t){ t.classList.toggle('active', parseInt(t.dataset.i)===i); });
+    panels.forEach(function(p){ p.classList.toggle('active', parseInt(p.dataset.i)===i); });
+    treeLi.forEach(function(l){ l.classList.toggle('active', parseInt(l.dataset.i)===i); });
+    crumb.textContent    = names[i];
+    statfile.textContent = filenames[i];
+  }
+
+  tabs.forEach(function(t){
+    t.addEventListener('click', function(e){
+      if(e.target.classList.contains('x')) return;
+      activate(t.dataset.i);
+    });
+  });
+  treeLi.forEach(function(l){
+    l.addEventListener('click', function(){ activate(l.dataset.i); });
+  });
+  document.addEventListener('keydown', function(e){
+    if((e.ctrlKey||e.metaKey) && e.key>='1' && e.key<='4'){ activate(parseInt(e.key,10)-1); e.preventDefault(); }
+  });
+
+  // Collapse / expand header strips
+  document.querySelectorAll('.collapse-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var phead = btn.closest('.phead');
+      phead.classList.toggle('collapsed');
+      btn.title = phead.classList.contains('collapsed') ? 'Expand header' : 'Collapse header';
+    });
+  });
+
+  // Attach load listeners from the parent — avoids iframe context scope issues
+  for(var n=0; n<4; n++){
+    (function(idx){
+      var frame = document.getElementById('frame'+idx);
+      if(!frame) return;
+      frame.addEventListener('load', function(){
+        var loader = document.getElementById('loader'+idx);
+        if(loader){ loader.classList.add('gone'); setTimeout(function(){ loader.style.display='none'; },450); }
+      });
+    })(n);
+  }
+})();
+</script>
+<!-- dv-legal:start (copyright notice and legal links; https://materials.teachingtools.dev/terms.html) -->
+<style id="dv-legal-style">
+#dv-legal,#dv-legal *{all:revert;box-sizing:border-box}
+#dv-legal{position:fixed;z-index:2147483000;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);margin:0;padding:4px 11px;border:0;border-radius:999px;background:rgba(15,18,26,.80);color:#f2f4f8;font:500 12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);opacity:.9;transition:opacity .2s}
+#dv-legal:hover,#dv-legal:focus-within{opacity:1}
+#dv-legal a{color:#a9dcff;text-decoration:underline;text-underline-offset:2px;font:inherit}
+#dv-legal a:hover{color:#fff}
+#dv-legal a:focus-visible,#dv-legal button:focus-visible{outline:2px solid #ffd166;outline-offset:2px;border-radius:3px}
+#dv-legal .dv-badge{display:none;cursor:pointer;margin:0;padding:0;border:0;background:none;color:inherit;font:600 14px/26px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:26px;height:26px;text-align:center}
+#dv-legal.dv-min{padding:0}
+#dv-legal.dv-min .dv-badge{display:block}
+#dv-legal.dv-min .dv-full{display:none}
+#dv-legal.dv-min.dv-open{padding:0 11px 0 0}
+#dv-legal.dv-min.dv-open .dv-full{display:inline}
+@media (max-width:560px){#dv-legal .dv-long{display:none}}
+@media print{#dv-legal{position:static!important;display:block;margin:12px auto;background:none;color:#000;box-shadow:none;opacity:1}#dv-legal a{color:#000}#dv-legal .dv-badge{display:none}#dv-legal .dv-full{display:inline!important}}
+</style>
+<div id="dv-legal" role="note" aria-label="Copyright and legal notices">
+<button type="button" class="dv-badge" aria-expanded="false" aria-label="Copyright and legal notices">©</button>
+<span class="dv-full">© 2026 Clarence Goh<span class="dv-long"> · Free for learning and teaching. Not for resale</span> · <a href="https://materials.teachingtools.dev/terms.html#terms" target="_blank" rel="noopener">Terms</a> · <a href="https://materials.teachingtools.dev/terms.html#privacy" target="_blank" rel="noopener">Privacy</a></span>
+</div>
+<script>
+/* Puts the notice in a screen corner with no buttons, text or icons under it, and moves it if that changes. */
+(function () {
+  var el = document.getElementById('dv-legal'); if (!el) return;
+  var badge = el.querySelector('.dv-badge');
+  var CORNERS = [['bottom', 8, 'left', 8], ['bottom', 8, 'right', 8], ['top', 8, 'right', 8], ['top', 8, 'left', 8]];
+  var INTERACTIVE = 'a,button,input,select,textarea,label,summary,details,[role=button],[role=link],[role=tab],[role=slider],[role=checkbox],[role=menuitem],[role=switch],[onclick],[contenteditable],[tabindex]';
+  var current = null, timer = 0, ZONE = 600;
+  function put(c) { el.style.top = el.style.bottom = el.style.left = el.style.right = 'auto'; el.style[c[0]] = c[1] + 'px'; el.style[c[2]] = c[3] + 'px'; }
+  function edgeSpots() {  /* corners first, then every 32px along each edge (used for the small badge) */
+    var W = window.innerWidth, H = window.innerHeight, out = CORNERS.slice(), x, y;
+    for (x = 40; x < W - 40; x += 32) { out.push(['bottom', 8, 'left', x]); out.push(['top', 8, 'left', x]); }
+    for (y = 40; y < H - 40; y += 32) { out.push(['bottom', y, 'left', 8]); out.push(['bottom', y, 'right', 8]); }
+    return out;
+  }
+  function hit(a, b) { return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }
+  function shown(n) {
+    if (n.checkVisibility) return n.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+    var s = getComputedStyle(n); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05;
+  }
+  function clipped(n, r) {  /* scrolled out of view inside a scrolling or clipped panel */
+    for (var p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+      var o = getComputedStyle(p); if (o.overflow === 'visible' && o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+      if (!hit(r, p.getBoundingClientRect())) return true;
+    } return false;
+  }
+  var EDGES = false;
+  function nearCorner(r, W, H) { return EDGES ? (r.left < 70 || r.right > W - 70 || r.top < 70 || r.bottom > H - 70) : ((r.left < ZONE || r.right > W - ZONE) && (r.top < 70 || r.bottom > H - 70)); }
+  function obstacles() {
+    var W = window.innerWidth, H = window.innerHeight, big = W * H * 0.3, out = [];
+    var all = document.body.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i]; if (n === el || el.contains(n)) continue;
+      var tag = n.tagName; if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'NOSCRIPT') continue;
+      var r = n.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.right < 0 || r.bottom < 0 || r.left > W || r.top > H || !nearCorner(r, W, H)) continue;
+      var area = r.width * r.height, solid = false;
+      if (tag === 'IFRAME' || tag === 'VIDEO' || tag === 'IMG' || tag === 'svg' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') solid = area < big || tag === 'IFRAME';
+      else if (n.matches(INTERACTIVE) && tag !== 'CANVAS') solid = area < big;
+      if (solid) { if (shown(n) && !clipped(n, r)) out.push(r); continue; }
+      for (var c = n.firstChild; c; c = c.nextSibling) {  /* the element's own text */
+        if (c.nodeType !== 3 || !/\S/.test(c.data)) continue;
+        if (!shown(n)) break;
+        var rg = document.createRange(); rg.selectNodeContents(c); var rs = rg.getClientRects();
+        for (var k = 0; k < rs.length; k++) if (rs[k].width > 0 && nearCorner(rs[k], W, H) && !clipped(n, rs[k])) out.push(rs[k]);
+      }
+    }
+    return out;
+  }
+  function score(c, obs) {
+    put(c); var b = el.getBoundingClientRect(), r = { left: b.left - 6, right: b.right + 6, top: b.top - 6, bottom: b.bottom + 6 }, s = 0;
+    for (var i = 0; i < obs.length; i++) if (hit(r, obs[i])) s++;
+    return s;
+  }
+  function choose(force) {
+    if (el.classList.contains('dv-open')) return;
+    EDGES = el.classList.contains('dv-min'); var obs = obstacles(); EDGES = false;
+    if (!force && current && score(current, obs) === 0) { put(current); return; }
+    obs = obstacles();
+    el.classList.remove('dv-min');
+    for (var k = 0; k < CORNERS.length; k++) if (score(CORNERS[k], obs) === 0) { current = CORNERS[k]; put(current); return; }
+    el.classList.add('dv-min'); EDGES = true; obs = obstacles(); EDGES = false;
+    var spots = edgeSpots(), best = spots[0], bs = 1e9;
+    for (k = 0; k < spots.length; k++) { var s = score(spots[k], obs); if (s < bs) { bs = s; best = spots[k]; } if (s === 0) break; }
+    current = best; put(best);
+  }
+  function soon(ms, force) { clearTimeout(timer); timer = setTimeout(function () { choose(force); }, ms); }
+  function setOpen(open) { el.classList.toggle('dv-open', open); badge.setAttribute('aria-expanded', open ? 'true' : 'false'); badge.textContent = open ? '\u00d7' : '\u00a9'; badge.setAttribute('aria-label', open ? 'Hide copyright and legal notices' : 'Copyright and legal notices'); }
+  badge.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!el.classList.contains('dv-open')); });
+  document.addEventListener('click', function (e) { if (!el.contains(e.target) && el.classList.contains('dv-open')) setOpen(false); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el.classList.contains('dv-open')) setOpen(false); });
+  window.addEventListener('resize', function () { soon(200, true); });
+  if (window.MutationObserver) new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!el.contains(m[i].target)) { soon(500, false); return; } })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
+  setInterval(function () { choose(false); }, 2500);
+  if (document.readyState === 'complete') choose(true); else window.addEventListener('load', function () { choose(true); });
+  setTimeout(function () { choose(true); }, 1200);
+})();
+</script>
+<!-- dv-legal:end -->
+</body>
+</html>

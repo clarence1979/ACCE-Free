@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<!--
+  © 2026 Clarence Goh, trading as Digital Vector (ABN 24 536 830 970). All rights reserved.
+  This software is licensed, not sold, and is free to use for learning and teaching only.
+  You may not sell, copy, republish, modify, adapt, decompile, reverse-engineer or use any
+  part of it to train AI, in any form, without written permission from Digital Vector.
+  Open-source parts remain under their own licences.
+  Terms and privacy: https://materials.teachingtools.dev/terms.html   Contact: info@digitalvector.com.au
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab 16 – Water Physics | Blender</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --bg-deep: #050a12;
+    --bg-card: #0a1628;
+    --bg-card-hover: #0f1e38;
+    --border: #1a2d4d;
+    --water-1: #00b4d8;
+    --water-2: #0077b6;
+    --water-3: #90e0ef;
+    --water-4: #caf0f8;
+    --accent: #48cae4;
+    --foam: #ade8f4;
+    --text: #e0f0ff;
+    --text-dim: #7ea8c9;
+    --success: #06d6a0;
+    --warning: #ffd166;
+    --error: #ef476f;
+    --glow: rgba(72, 202, 228, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg-deep);
+    color: var(--text);
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 120%, rgba(0,119,182,0.25) 0%, transparent 60%),
+                radial-gradient(ellipse at 20% 20%, rgba(0,180,216,0.1) 0%, transparent 40%),
+                var(--bg-deep);
+  }
+
+  .hero canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    padding: 2rem;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(0, 180, 216, 0.12);
+    border: 1px solid rgba(0, 180, 216, 0.3);
+    border-radius: 100px;
+    padding: 0.4rem 1.2rem;
+    font-size: 0.85rem;
+    color: var(--water-3);
+    margin-bottom: 1.5rem;
+    animation: fadeDown 0.8s ease-out;
+    letter-spacing: 0.5px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.5rem, 7vw, 5rem);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -2px;
+    background: linear-gradient(135deg, var(--water-4), var(--water-1), var(--water-2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: fadeUp 0.8s ease-out 0.2s both;
+    margin-bottom: 0.5rem;
+  }
+
+  .hero h2 {
+    font-size: clamp(1rem, 2.5vw, 1.4rem);
+    font-weight: 400;
+    color: var(--text-dim);
+    animation: fadeUp 0.8s ease-out 0.4s both;
+    max-width: 600px;
+    margin: 0 auto 2rem;
+  }
+
+  .hero-scroll {
+    animation: fadeUp 0.8s ease-out 0.6s both, bobble 2s ease-in-out infinite 1.4s;
+    color: var(--accent);
+    font-size: 1.5rem;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes bobble { 0%,100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+
+  /* ─── LAYOUT ─── */
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  section {
+    padding: 4rem 0;
+    opacity: 0;
+    transform: translateY(40px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  section.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 0.75rem;
+  }
+
+  .section-title {
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -1px;
+    margin-bottom: 1rem;
+    color: var(--water-4);
+  }
+
+  p, li {
+    color: var(--text-dim);
+    font-size: 1.05rem;
+    line-height: 1.8;
+  }
+
+  p + p { margin-top: 1rem; }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin: 1.5rem 0;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .card:hover {
+    border-color: rgba(72, 202, 228, 0.3);
+    box-shadow: 0 0 40px rgba(0, 180, 216, 0.06);
+  }
+
+  .card h3 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 0.75rem;
+  }
+
+  /* ─── ANALOGY CALLOUT ─── */
+  .analogy {
+    background: linear-gradient(135deg, rgba(0,180,216,0.08), rgba(0,119,182,0.08));
+    border-left: 3px solid var(--accent);
+    border-radius: 0 12px 12px 0;
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem 0;
+    font-style: italic;
+    color: var(--water-3);
+  }
+
+  .analogy::before {
+    content: '💡';
+    font-style: normal;
+    margin-right: 0.5rem;
+  }
+
+  /* ─── KEY CONCEPTS GRID ─── */
+  .concept-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.25rem;
+    margin: 2rem 0;
+  }
+
+  .concept-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: transform 0.3s, border-color 0.3s;
+  }
+
+  .concept-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+  }
+
+  .concept-icon {
+    font-size: 2.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .concept-card h4 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 0.5rem;
+  }
+
+  .concept-card p {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  /* ─── STEPS ─── */
+  .steps-container {
+    position: relative;
+    margin: 2rem 0;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 1.25rem;
+    margin-bottom: 0.5rem;
+    position: relative;
+  }
+
+  .step-marker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .step-num {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--water-2), var(--water-1));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #fff;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  .step-line {
+    width: 2px;
+    flex: 1;
+    background: linear-gradient(180deg, var(--water-2), transparent);
+    margin-top: 4px;
+  }
+
+  .step-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .step-content h4 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 0.4rem;
+  }
+
+  .step-content p {
+    font-size: 0.95rem;
+  }
+
+  .step-tip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: rgba(255, 209, 102, 0.1);
+    border: 1px solid rgba(255, 209, 102, 0.25);
+    border-radius: 8px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.82rem;
+    color: var(--warning);
+    margin-top: 0.5rem;
+  }
+
+  .kbd {
+    display: inline-block;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 5px;
+    padding: 0.1rem 0.45rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--water-3);
+    vertical-align: baseline;
+  }
+
+  /* ─── INTERACTIVE SIM ─── */
+  .sim-wrapper {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    margin: 2rem 0;
+  }
+
+  .sim-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sim-header h3 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .sim-controls {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  .sim-btn {
+    background: rgba(0, 180, 216, 0.15);
+    border: 1px solid rgba(0, 180, 216, 0.3);
+    border-radius: 8px;
+    padding: 0.4rem 1rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .sim-btn:hover {
+    background: rgba(0, 180, 216, 0.25);
+    border-color: var(--accent);
+  }
+
+  .sim-btn.active {
+    background: var(--accent);
+    color: var(--bg-deep);
+    border-color: var(--accent);
+  }
+
+  .sim-canvas-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: #030810;
+    cursor: pointer;
+  }
+
+  .sim-canvas-wrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .sim-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    text-align: center;
+  }
+
+  /* ─── COMPARISON TABLE ─── */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.95rem;
+  }
+
+  .compare-table th {
+    background: rgba(0, 180, 216, 0.1);
+    color: var(--accent);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .compare-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+
+  .compare-table tr:hover td {
+    background: rgba(0, 180, 216, 0.04);
+  }
+
+  /* ─── QUIZ ─── */
+  .quiz-question {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .quiz-question h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 1rem;
+  }
+
+  .quiz-question h4 span {
+    display: inline-block;
+    background: var(--water-2);
+    color: #fff;
+    border-radius: 6px;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.8rem;
+    margin-right: 0.5rem;
+  }
+
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .quiz-opt {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    color: var(--text-dim);
+    text-align: left;
+  }
+
+  .quiz-opt:hover:not(.locked) {
+    border-color: var(--accent);
+    background: rgba(0, 180, 216, 0.06);
+    color: var(--text);
+  }
+
+  .quiz-opt.correct {
+    border-color: var(--success);
+    background: rgba(6, 214, 160, 0.1);
+    color: var(--success);
+  }
+
+  .quiz-opt.wrong {
+    border-color: var(--error);
+    background: rgba(239, 71, 111, 0.08);
+    color: var(--error);
+  }
+
+  .quiz-feedback {
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    display: none;
+  }
+
+  .quiz-feedback.show { display: block; }
+
+  .quiz-feedback.right {
+    background: rgba(6, 214, 160, 0.1);
+    border: 1px solid rgba(6, 214, 160, 0.25);
+    color: var(--success);
+  }
+
+  .quiz-feedback.wrong-fb {
+    background: rgba(239, 71, 111, 0.1);
+    border: 1px solid rgba(239, 71, 111, 0.25);
+    color: var(--error);
+  }
+
+  .score-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    text-align: center;
+    margin-top: 1.5rem;
+    display: none;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  .score-box.show { display: block; }
+
+  .check-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: linear-gradient(135deg, var(--water-2), var(--water-1));
+    border: none;
+    border-radius: 10px;
+    padding: 0.75rem 2rem;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    margin-top: 1.5rem;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .check-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0, 180, 216, 0.3);
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+  }
+
+  footer span {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* ─── ACCORDION ─── */
+  .accordion-toggle {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 0.5rem;
+    transition: border-color 0.2s;
+  }
+
+  .accordion-toggle:hover { border-color: var(--accent); }
+
+  .accordion-toggle .arrow {
+    transition: transform 0.3s;
+    color: var(--accent);
+  }
+
+  .accordion-toggle.open .arrow { transform: rotate(180deg); }
+
+  .accordion-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease;
+    padding: 0 1.25rem;
+  }
+
+  .accordion-body.open {
+    max-height: 800px;
+    padding: 0.5rem 1.25rem 1.25rem;
+  }
+
+  /* ─── SVG DIAGRAMS ─── */
+  .diagram-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 1.5rem 0;
+  }
+
+  .diagram-wrap svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* ─── DIVIDER ─── */
+  .wave-divider {
+    width: 100%;
+    height: 60px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .wave-divider svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 600px) {
+    .step { grid-template-columns: 40px 1fr; gap: 0.75rem; }
+    .step-num { width: 34px; height: 34px; font-size: 0.8rem; }
+    .card, .step-content { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════ HERO ════════════════════ -->
+<header class="hero" id="top">
+  <canvas id="heroCanvas"></canvas>
+  <div class="hero-content">
+    <div class="hero-badge">🧊 Blender 3D &bull; Year 9 Digital Technologies</div>
+    <h1>Water Physics</h1>
+    <h2>Simulate realistic fluids in Blender — watch cubes splash, water pour, and physics come to life.</h2>
+    <a href="#concepts" class="hero-scroll" aria-label="Scroll down">▼</a>
+  </div>
+</header>
+
+<!-- ════════════════════ WHAT IS FLUID SIM? ════════════════════ -->
+<section id="concepts">
+  <div class="container">
+    <div class="section-label">// 01 &bull; Understanding Fluid Simulation</div>
+    <h2 class="section-title">What is Fluid Simulation?</h2>
+    <p>Fluid simulation is a branch of <strong style="color:var(--text)">physics simulation</strong> where a computer calculates how liquids (or gases) move, splash, and settle — frame by frame. It's used in blockbuster movies, video games, and even engineering software.</p>
+
+    <div class="analogy">Think of it like a slow-motion video of a glass of water being knocked off a table — except the computer is drawing every single droplet from scratch using maths.</div>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-icon">📦</div>
+        <h4>Domain</h4>
+        <p>The invisible "container" that defines the boundaries of your simulation. Fluid can only exist inside the domain.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">💧</div>
+        <h4>Flow Object</h4>
+        <p>The object that produces fluid. It's where the water comes from — like a tap or a dropped ice cube.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">🔄</div>
+        <h4>Baking</h4>
+        <p>Pre-calculating every frame of the simulation. Blender works it all out and saves the result so you can play it back smoothly.</p>
+      </div>
+      <div class="concept-card">
+        <div class="concept-icon">🎚️</div>
+        <h4>Resolution</h4>
+        <p>How detailed the simulation is. Higher resolution = more realistic but takes longer to bake. Like pixels in an image.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════ FLOW BEHAVIOURS ════════════════════ -->
+<section id="behaviours">
+  <div class="container">
+    <div class="section-label">// 02 &bull; Flow Behaviours Explained</div>
+    <h2 class="section-title">Inflow vs Geometry</h2>
+    <p>When you set up a flow object in Blender, you choose a <strong style="color:var(--text)">Flow Behaviour</strong>. The two main options produce very different results:</p>
+
+    <table class="compare-table">
+      <thead>
+        <tr><th>Property</th><th>Inflow</th><th>Geometry</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong style="color:var(--text)">What it does</strong></td><td>Continuously pours fluid from the object — like an open tap.</td><td>The object itself becomes a volume of fluid — like dropping an ice cube into a pool.</td></tr>
+        <tr><td><strong style="color:var(--text)">Real-world analogy</strong></td><td>🚿 A showerhead running</td><td>🧊 An ice cube dropped into water</td></tr>
+        <tr><td><strong style="color:var(--text)">Fluid keeps coming?</strong></td><td>Yes, endlessly until turned off</td><td>No — only the initial volume</td></tr>
+        <tr><td><strong style="color:var(--text)">Best for</strong></td><td>Waterfalls, pouring, flooding</td><td>Splashes, dropping objects, impacts</td></tr>
+      </tbody>
+    </table>
+
+    <div class="analogy">Inflow = a tap that never stops running. Geometry = dropping a water balloon on the ground. Same engine, completely different results!</div>
+  </div>
+</section>
+
+<!-- ════════════════════ INTERACTIVE SIM ════════════════════ -->
+<section id="playground">
+  <div class="container">
+    <div class="section-label">// 03 &bull; Interactive Playground</div>
+    <h2 class="section-title">Try It: Particle Fluid Simulation</h2>
+    <p>Click anywhere inside the box below to drop water. Toggle between <strong style="color:var(--text)">Inflow</strong> (continuous pour) and <strong style="color:var(--text)">Geometry</strong> (single splash) to see the difference for yourself.</p>
+
+    <div class="sim-wrapper">
+      <div class="sim-header">
+        <h3>🌊 Fluid Playground</h3>
+        <div class="sim-controls">
+          <button class="sim-btn active" id="btnInflow" onclick="setMode('inflow')">Inflow</button>
+          <button class="sim-btn" id="btnGeometry" onclick="setMode('geometry')">Geometry</button>
+          <button class="sim-btn" onclick="resetSim()">⟲ Reset</button>
+        </div>
+      </div>
+      <div class="sim-canvas-wrap">
+        <canvas id="simCanvas"></canvas>
+      </div>
+      <div class="sim-footer">Click or hold inside the box to create fluid &bull; Watch how particles interact with gravity and the walls</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════ DOMAIN DIAGRAM ════════════════════ -->
+<section id="diagram">
+  <div class="container">
+    <div class="section-label">// 04 &bull; How It Fits Together</div>
+    <h2 class="section-title">Domain + Flow Object</h2>
+    <p>The flow object <strong style="color:var(--text)">must sit inside</strong> the domain — otherwise Blender has no idea where to simulate the fluid. Think of the domain as a fish tank — the water can only exist inside it.</p>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 500 350" xmlns="http://www.w3.org/2000/svg" style="max-width:480px;">
+        <!-- Domain -->
+        <rect x="50" y="50" width="400" height="260" rx="6" fill="none" stroke="#0077b6" stroke-width="2" stroke-dasharray="8 4" opacity="0.7"/>
+        <text x="255" y="36" text-anchor="middle" fill="#48cae4" font-family="Outfit" font-size="14" font-weight="600">DOMAIN (Boundary)</text>
+
+        <!-- Flow object -->
+        <rect x="180" y="120" width="140" height="100" rx="4" fill="rgba(0,180,216,0.15)" stroke="#00b4d8" stroke-width="2">
+          <animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite"/>
+        </rect>
+        <text x="250" y="175" text-anchor="middle" fill="#caf0f8" font-family="Outfit" font-size="13" font-weight="600">Flow Object</text>
+        <text x="250" y="195" text-anchor="middle" fill="#7ea8c9" font-family="Outfit" font-size="11">(Your Cube)</text>
+
+        <!-- Droplets -->
+        <circle cx="200" cy="240" r="4" fill="#48cae4" opacity="0.8"><animate attributeName="cy" values="220;290;290" dur="1.5s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.8;0.8;0" dur="1.5s" repeatCount="indefinite"/></circle>
+        <circle cx="250" cy="240" r="3" fill="#90e0ef" opacity="0.7"><animate attributeName="cy" values="220;295;295" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.7;0.7;0" dur="1.8s" repeatCount="indefinite"/></circle>
+        <circle cx="290" cy="240" r="5" fill="#48cae4" opacity="0.9"><animate attributeName="cy" values="220;285;285" dur="1.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0.9;0" dur="1.3s" repeatCount="indefinite"/></circle>
+
+        <!-- Arrows -->
+        <line x1="130" y1="180" x2="170" y2="170" stroke="#ffd166" stroke-width="1.5" marker-end="url(#arrowY)"/>
+        <text x="80" y="185" fill="#ffd166" font-family="Outfit" font-size="11" font-weight="500">Must be</text>
+        <text x="80" y="200" fill="#ffd166" font-family="Outfit" font-size="11" font-weight="500">INSIDE</text>
+
+        <defs>
+          <marker id="arrowY" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#ffd166"/>
+          </marker>
+        </defs>
+      </svg>
+    </div>
+
+    <div class="analogy">If the flow object is outside the domain, nothing will happen — it's like trying to fill a glass while pouring water beside it.</div>
+  </div>
+</section>
+
+<!-- ════════════════════ STEP-BY-STEP ════════════════════ -->
+<section id="steps">
+  <div class="container">
+    <div class="section-label">// 05 &bull; Lab Walkthrough</div>
+    <h2 class="section-title">Step-by-Step Guide</h2>
+    <p>Follow these steps in Blender to create your own fluid simulation. If you get stuck, check the tip boxes.</p>
+
+    <div class="steps-container">
+
+      <div class="step">
+        <div class="step-marker"><div class="step-num">1</div><div class="step-line"></div></div>
+        <div class="step-content">
+          <h4>Set Up the Scene</h4>
+          <p>Open a <strong style="color:var(--text)">new file</strong> in Blender. Delete the default cube (<span class="kbd">X</span>), then add a fresh one via <strong style="color:var(--text)">Add → Mesh → Cube</strong>. Switch to <strong style="color:var(--text)">Solid Shading</strong> mode.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker"><div class="step-num">2</div><div class="step-line"></div></div>
+        <div class="step-content">
+          <h4>Duplicate the Cube</h4>
+          <p>Press <span class="kbd">Shift</span>+<span class="kbd">D</span> to duplicate, then move the copy to the right. You now have two cubes — one will be the <strong style="color:var(--text)">flow object</strong>, the other will be the <strong style="color:var(--text)">domain</strong>.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker"><div class="step-num">3</div><div class="step-line"></div></div>
+        <div class="step-content">
+          <h4>Create the Domain</h4>
+          <p>Select the <strong style="color:var(--text)">right cube</strong>. In the Properties panel, go to <strong style="color:var(--text)">Physics → Fluid</strong>. Set <strong style="color:var(--text)">Type: Domain</strong> and <strong style="color:var(--text)">Domain Type: Liquid</strong>. Rename it "Domain" in the Scene Collection.</p>
+          <div class="step-tip">⚠️ The domain cube will change appearance — this is normal!</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker"><div class="step-num">4</div><div class="step-line"></div></div>
+        <div class="step-content">
+          <h4>Scale the Domain</h4>
+          <p>Toggle <strong style="color:var(--text)">X-Ray</strong> (<span class="kbd">Alt</span>+<span class="kbd">Z</span>) so you can see through objects. Press <span class="kbd">S</span> to scale and <span class="kbd">G</span> to grab — make the domain large enough to <strong style="color:var(--text)">completely surround</strong> the other cube.</p>
+          <div class="step-tip">⚠️ The flow cube MUST be fully inside the domain or nothing will work!</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker"><div class="step-num">5</div><div class="step-line"></div></div>
+        <div class="step-content">
+          <h4>Set Up the Flow Object</h4>
+          <p>Click the <strong style="color:var(--text)">inner cube</strong>. Go to <strong style="color:var(--text)">Physics → Fluid</strong>. Set <strong style="color:var(--text)">Type: Flow</strong>, <strong style="color:var(--text)">Flow Type: Liquid</strong>, and <strong style="color:var(--text)">Flow Behaviour: Geometry</strong> (or Inflow — experiment with both!).</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker"><div class="step-num">6</div><div class="step-line"></div></div>
+        <div class="step-content">
+          <h4>Configure the Cache</h4>
+          <p>Select the <strong style="color:var(--text)">Domain</strong> object. Scroll down to the <strong style="color:var(--text)">Cache</strong> section. Set <strong style="color:var(--text)">Type: All</strong> and <strong style="color:var(--text)">End: 100</strong>. Also set <strong style="color:var(--text)">Resolution Divisions: 50</strong> for a good balance of quality and speed.</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-marker"><div class="step-num">7</div><div class="step-line"></div></div>
+        <div class="step-content">
+          <h4>Bake &amp; Play!</h4>
+          <p>Click <strong style="color:var(--text)">Bake All</strong> and wait for Blender to calculate the simulation. Once complete, turn off X-Ray and press <strong style="color:var(--text)">Play</strong> (spacebar) to watch your fluid in action. Hide the inner cube's visibility for a cleaner result.</p>
+          <div class="step-tip">⏳ Baking can take a few minutes — be patient!</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════ TROUBLESHOOTING ════════════════════ -->
+<section id="troubleshoot">
+  <div class="container">
+    <div class="section-label">// 06 &bull; Common Mistakes</div>
+    <h2 class="section-title">Troubleshooting</h2>
+    <p>Fluid sims can be tricky. Here are the most common issues and how to fix them:</p>
+
+    <button class="accordion-toggle" onclick="toggleAccordion(this)">
+      <span>😵 Nothing happens when I press Play</span>
+      <span class="arrow">▼</span>
+    </button>
+    <div class="accordion-body">
+      <p>You probably haven't <strong style="color:var(--text)">baked</strong> the simulation yet. Select the Domain, scroll to Cache, and click "Bake All". Fluid sims need to be pre-calculated before they can play back.</p>
+    </div>
+
+    <button class="accordion-toggle" onclick="toggleAccordion(this)">
+      <span>🤔 The fluid goes upward instead of down</span>
+      <span class="arrow">▼</span>
+    </button>
+    <div class="accordion-body">
+      <p>Check the small orientation cube in the corner of your viewport. If the scene is rotated, the gravity direction may look wrong. Rotate your view by pressing <span class="kbd">Numpad -Y</span> to see it from the correct angle.</p>
+    </div>
+
+    <button class="accordion-toggle" onclick="toggleAccordion(this)">
+      <span>📦 The flow cube is the same size as the domain</span>
+      <span class="arrow">▼</span>
+    </button>
+    <div class="accordion-body">
+      <p>The flow object must be <strong style="color:var(--text)">smaller than and fully inside</strong> the domain. Select the domain and press <span class="kbd">S</span> to scale it up, then <span class="kbd">G</span> to reposition it so the flow cube is completely enclosed. Don't forget to apply scale with <span class="kbd">Ctrl</span>+<span class="kbd">A</span>.</p>
+    </div>
+
+    <button class="accordion-toggle" onclick="toggleAccordion(this)">
+      <span>🧱 The fluid looks very blocky / low quality</span>
+      <span class="arrow">▼</span>
+    </button>
+    <div class="accordion-body">
+      <p>Increase the <strong style="color:var(--text)">Resolution Divisions</strong> on the Domain. The default is usually 32 — try 50 or higher. Keep in mind that higher values take much longer to bake. It's like increasing the resolution of an image — more detail, but bigger file size.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════ QUIZ ════════════════════ -->
+<section id="quiz">
+  <div class="container">
+    <div class="section-label">// 07 &bull; Knowledge Check</div>
+    <h2 class="section-title">Quiz Time</h2>
+    <p>Test your understanding of fluid simulation concepts. Select the best answer for each question.</p>
+
+    <div class="quiz-question" data-correct="1">
+      <h4><span>Q1</span> What is the purpose of the "Domain" object in a fluid simulation?</h4>
+      <div class="quiz-options">
+        <button class="quiz-opt" data-idx="0" onclick="selectAnswer(this)">It produces the fluid particles</button>
+        <button class="quiz-opt" data-idx="1" onclick="selectAnswer(this)">It defines the boundary where fluid can exist</button>
+        <button class="quiz-opt" data-idx="2" onclick="selectAnswer(this)">It controls the colour of the water</button>
+        <button class="quiz-opt" data-idx="3" onclick="selectAnswer(this)">It's just for decoration and doesn't affect the sim</button>
+      </div>
+      <div class="quiz-feedback">placeholder</div>
+    </div>
+
+    <div class="quiz-question" data-correct="2">
+      <h4><span>Q2</span> What does "Baking" do in Blender?</h4>
+      <div class="quiz-options">
+        <button class="quiz-opt" data-idx="0" onclick="selectAnswer(this)">Exports the file as a video</button>
+        <button class="quiz-opt" data-idx="1" onclick="selectAnswer(this)">Deletes all physics from the scene</button>
+        <button class="quiz-opt" data-idx="2" onclick="selectAnswer(this)">Pre-calculates the simulation so it can play back smoothly</button>
+        <button class="quiz-opt" data-idx="3" onclick="selectAnswer(this)">Adds a texture to the fluid</button>
+      </div>
+      <div class="quiz-feedback">placeholder</div>
+    </div>
+
+    <div class="quiz-question" data-correct="0">
+      <h4><span>Q3</span> What happens if the flow object is outside the domain?</h4>
+      <div class="quiz-options">
+        <button class="quiz-opt" data-idx="0" onclick="selectAnswer(this)">Nothing — no fluid will be generated</button>
+        <button class="quiz-opt" data-idx="1" onclick="selectAnswer(this)">The fluid will still work but appear invisible</button>
+        <button class="quiz-opt" data-idx="2" onclick="selectAnswer(this)">Blender will crash</button>
+        <button class="quiz-opt" data-idx="3" onclick="selectAnswer(this)">The fluid will appear outside the domain instead</button>
+      </div>
+      <div class="quiz-feedback">placeholder</div>
+    </div>
+
+    <div class="quiz-question" data-correct="1">
+      <h4><span>Q4</span> Which Flow Behaviour is like a running tap that never stops?</h4>
+      <div class="quiz-options">
+        <button class="quiz-opt" data-idx="0" onclick="selectAnswer(this)">Geometry</button>
+        <button class="quiz-opt" data-idx="1" onclick="selectAnswer(this)">Inflow</button>
+        <button class="quiz-opt" data-idx="2" onclick="selectAnswer(this)">Outflow</button>
+        <button class="quiz-opt" data-idx="3" onclick="selectAnswer(this)">Collision</button>
+      </div>
+      <div class="quiz-feedback">placeholder</div>
+    </div>
+
+    <div class="quiz-question" data-correct="2">
+      <h4><span>Q5</span> Increasing "Resolution Divisions" on the Domain will...</h4>
+      <div class="quiz-options">
+        <button class="quiz-opt" data-idx="0" onclick="selectAnswer(this)">Make the simulation faster to bake</button>
+        <button class="quiz-opt" data-idx="1" onclick="selectAnswer(this)">Change the colour of the fluid</button>
+        <button class="quiz-opt" data-idx="2" onclick="selectAnswer(this)">Make the fluid more detailed but take longer to bake</button>
+        <button class="quiz-opt" data-idx="3" onclick="selectAnswer(this)">Remove the need for a flow object</button>
+      </div>
+      <div class="quiz-feedback">placeholder</div>
+    </div>
+
+    <div class="quiz-question" data-correct="3">
+      <h4><span>Q6</span> Which keyboard shortcut duplicates an object in Blender?</h4>
+      <div class="quiz-options">
+        <button class="quiz-opt" data-idx="0" onclick="selectAnswer(this)"><span class="kbd">Ctrl</span>+<span class="kbd">C</span></button>
+        <button class="quiz-opt" data-idx="1" onclick="selectAnswer(this)"><span class="kbd">Ctrl</span>+<span class="kbd">D</span></button>
+        <button class="quiz-opt" data-idx="2" onclick="selectAnswer(this)"><span class="kbd">Alt</span>+<span class="kbd">D</span></button>
+        <button class="quiz-opt" data-idx="3" onclick="selectAnswer(this)"><span class="kbd">Shift</span>+<span class="kbd">D</span></button>
+      </div>
+      <div class="quiz-feedback">placeholder</div>
+    </div>
+
+    <button class="check-btn" onclick="checkQuiz()">🔍 Check My Answers</button>
+    <div class="score-box" id="scoreBox"></div>
+  </div>
+</section>
+
+<footer>
+  <p>Lab 16 – Water Physics &bull; <span>Digital Technologies · Clarence Goh</span> &bull; Year 9</p>
+</footer>
+
+<script>
+// ════════════════════ HERO RAIN CANVAS ════════════════════
+(function(){
+  const c = document.getElementById('heroCanvas');
+  const ctx = c.getContext('2d');
+  let W, H, drops = [];
+
+  function resize(){ W = c.width = c.offsetWidth; H = c.height = c.offsetHeight; }
+  window.addEventListener('resize', resize);
+  resize();
+
+  class Drop {
+    constructor(){
+      this.x = Math.random() * W;
+      this.y = Math.random() * -H;
+      this.speed = 2 + Math.random() * 4;
+      this.len = 10 + Math.random() * 20;
+      this.alpha = 0.05 + Math.random() * 0.15;
+    }
+    update(){
+      this.y += this.speed;
+      if(this.y > H){ this.y = -this.len; this.x = Math.random() * W; }
+    }
+    draw(){
+      ctx.beginPath();
+      ctx.moveTo(this.x, this.y);
+      ctx.lineTo(this.x, this.y + this.len);
+      ctx.strokeStyle = `rgba(72,202,228,${this.alpha})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  for(let i = 0; i < 100; i++) drops.push(new Drop());
+
+  function loop(){
+    ctx.clearRect(0, 0, W, H);
+    drops.forEach(d => { d.update(); d.draw(); });
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+// ════════════════════ FLUID SIM ════════════════════
+(function(){
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+  let particles = [];
+  let mode = 'inflow';
+  let isPouring = false;
+  let pourX = 0, pourY = 0;
+  const GRAVITY = 0.15;
+  const DAMPING = 0.98;
+  const BOUNCE = 0.5;
+  const MAX_PARTICLES = 2000;
+
+  function resize(){
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = canvas.width = rect.width;
+    H = canvas.height = rect.height;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  class Particle {
+    constructor(x, y, vx, vy){
+      this.x = x; this.y = y;
+      this.vx = vx; this.vy = vy;
+      this.r = 2 + Math.random() * 2;
+      this.life = 1;
+      this.hue = 190 + Math.random() * 20;
+    }
+    update(){
+      this.vy += GRAVITY;
+      this.vx *= DAMPING;
+      this.vy *= DAMPING;
+      this.x += this.vx;
+      this.y += this.vy;
+
+      // Floor
+      if(this.y + this.r > H){
+        this.y = H - this.r;
+        this.vy *= -BOUNCE;
+        this.vx *= 0.95;
+      }
+      // Walls
+      if(this.x - this.r < 0){ this.x = this.r; this.vx *= -BOUNCE; }
+      if(this.x + this.r > W){ this.x = W - this.r; this.vx *= -BOUNCE; }
+      // Ceiling
+      if(this.y - this.r < 0){ this.y = this.r; this.vy *= -BOUNCE; }
+    }
+    draw(){
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${this.hue}, 80%, 60%, 0.8)`;
+      ctx.fill();
+    }
+  }
+
+  function spawnAt(x, y, count){
+    for(let i = 0; i < count && particles.length < MAX_PARTICLES; i++){
+      particles.push(new Particle(
+        x + (Math.random() - 0.5) * 20,
+        y + (Math.random() - 0.5) * 20,
+        (Math.random() - 0.5) * 3,
+        Math.random() * 2
+      ));
+    }
+  }
+
+  function spawnGeometry(x, y){
+    const count = 60;
+    for(let i = 0; i < count && particles.length < MAX_PARTICLES; i++){
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1 + Math.random() * 4;
+      particles.push(new Particle(
+        x + (Math.random() - 0.5) * 40,
+        y + (Math.random() - 0.5) * 40,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed - 2
+      ));
+    }
+  }
+
+  // Pointer events
+  function getPos(e){
+    const r = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    const p = getPos(e);
+    pourX = p.x; pourY = p.y;
+    isPouring = true;
+    if(mode === 'geometry') spawnGeometry(p.x, p.y);
+  });
+  canvas.addEventListener('mousemove', e => {
+    if(!isPouring) return;
+    const p = getPos(e);
+    pourX = p.x; pourY = p.y;
+  });
+  canvas.addEventListener('mouseup', () => isPouring = false);
+  canvas.addEventListener('mouseleave', () => isPouring = false);
+
+  canvas.addEventListener('touchstart', e => { e.preventDefault(); const p = getPos(e); pourX = p.x; pourY = p.y; isPouring = true; if(mode==='geometry') spawnGeometry(p.x, p.y); }, {passive:false});
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); const p = getPos(e); pourX = p.x; pourY = p.y; }, {passive:false});
+  canvas.addEventListener('touchend', () => isPouring = false);
+
+  // Draw domain outline
+  function drawDomain(){
+    ctx.strokeStyle = 'rgba(0,119,182,0.3)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 4]);
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(72,202,228,0.12)';
+    ctx.font = '13px "JetBrains Mono"';
+    ctx.fillText('DOMAIN', 10, 20);
+    ctx.fillStyle = 'rgba(72,202,228,0.08)';
+    ctx.font = '11px "JetBrains Mono"';
+    ctx.fillText(`Particles: ${particles.length}`, 10, H - 10);
+    ctx.fillText(`Mode: ${mode.toUpperCase()}`, W - 130, H - 10);
+  }
+
+  function loop(){
+    ctx.clearRect(0, 0, W, H);
+    drawDomain();
+
+    if(isPouring && mode === 'inflow') spawnAt(pourX, pourY, 4);
+
+    particles.forEach(p => { p.update(); p.draw(); });
+
+    // Simple inter-particle separation (limited for performance)
+    const len = particles.length;
+    if(len < 800){
+      for(let i = 0; i < len; i++){
+        for(let j = i + 1; j < len; j++){
+          const dx = particles[j].x - particles[i].x;
+          const dy = particles[j].y - particles[i].y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          const minD = particles[i].r + particles[j].r;
+          if(dist < minD && dist > 0){
+            const push = (minD - dist) / dist * 0.3;
+            particles[i].x -= dx * push;
+            particles[i].y -= dy * push;
+            particles[j].x += dx * push;
+            particles[j].y += dy * push;
+          }
+        }
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+  loop();
+
+  window.setMode = function(m){
+    mode = m;
+    document.getElementById('btnInflow').classList.toggle('active', m==='inflow');
+    document.getElementById('btnGeometry').classList.toggle('active', m==='geometry');
+  };
+
+  window.resetSim = function(){
+    particles = [];
+  };
+})();
+
+// ════════════════════ ACCORDION ════════════════════
+function toggleAccordion(btn){
+  btn.classList.toggle('open');
+  const body = btn.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+// ════════════════════ QUIZ ════════════════════
+const explanations = [
+  ['Wrong — that\'s the flow object\'s job.', 'Correct! The domain is the invisible boundary — fluid can only exist inside it.', 'Nope — colour is controlled by materials, not the domain.', 'Not true — without a domain, the simulation won\'t work at all.'],
+  ['That\'s rendering, not baking.', 'Nope — baking calculates physics, it doesn\'t delete anything.', 'Correct! Baking pre-calculates every frame so the simulation plays smoothly.', 'Textures are separate — baking is about physics calculations.'],
+  ['Correct! The flow object must be inside the domain or no fluid is generated.', 'No — it won\'t generate at all, not become invisible.', 'Blender won\'t crash, it just won\'t simulate.', 'Fluid can only exist inside the domain boundaries.'],
+  ['Geometry drops a single volume of fluid, like an ice cube.', 'Correct! Inflow continuously pours fluid like a tap.', 'Outflow removes fluid from the simulation.', 'Collision is for solid objects that fluid bounces off.'],
+  ['Higher resolution actually takes LONGER to bake.', 'Colour is controlled by materials, not resolution.', 'Correct! Higher resolution = more detail, but longer bake times. Just like image resolution!', 'You always need a flow object — resolution doesn\'t change that.'],
+  ['Ctrl+C copies to clipboard — not the same as duplicating in the viewport.', 'Close! But it\'s Shift, not Ctrl.', 'Alt+D creates a linked duplicate — not the same thing.', 'Correct! Shift+D duplicates the selected object in Blender.']
+];
+
+function selectAnswer(btn){
+  const q = btn.closest('.quiz-question');
+  if(q.classList.contains('answered')) return;
+  q.querySelectorAll('.quiz-opt').forEach(o => o.classList.add('locked'));
+  q.classList.add('answered');
+
+  const correct = parseInt(q.dataset.correct);
+  const chosen = parseInt(btn.dataset.idx);
+  const fb = q.querySelector('.quiz-feedback');
+
+  if(chosen === correct){
+    btn.classList.add('correct');
+    fb.className = 'quiz-feedback show right';
+    fb.textContent = '✓ ' + explanations[getQIndex(q)][chosen];
+  } else {
+    btn.classList.add('wrong');
+    q.querySelectorAll('.quiz-opt')[correct].classList.add('correct');
+    fb.className = 'quiz-feedback show wrong-fb';
+    fb.textContent = '✗ ' + explanations[getQIndex(q)][chosen];
+  }
+}
+
+function getQIndex(q){
+  return Array.from(document.querySelectorAll('.quiz-question')).indexOf(q);
+}
+
+function checkQuiz(){
+  const qs = document.querySelectorAll('.quiz-question');
+  let score = 0;
+  let unanswered = false;
+  qs.forEach(q => {
+    if(!q.classList.contains('answered')){
+      unanswered = true;
+      q.style.outline = '2px solid var(--warning)';
+      setTimeout(() => q.style.outline = '', 2000);
+      return;
+    }
+    const correct = parseInt(q.dataset.correct);
+    const chosen = q.querySelector('.quiz-opt.correct, .quiz-opt.wrong');
+    if(chosen && parseInt(chosen.dataset.idx) === correct) score++;
+  });
+
+  if(unanswered){
+    const box = document.getElementById('scoreBox');
+    box.className = 'score-box show';
+    box.style.borderColor = 'var(--warning)';
+    box.style.color = 'var(--warning)';
+    box.textContent = '⚠️ Answer all questions before checking!';
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  const box = document.getElementById('scoreBox');
+  const pct = (score / qs.length) * 100;
+  let msg, col;
+  if(pct >= 83){ msg = `🌊 ${score}/${qs.length} — Fluid dynamics master!`; col = 'var(--success)'; }
+  else if(pct >= 60){ msg = `👍 ${score}/${qs.length} — Good effort! Review the sections you missed.`; col = 'var(--warning)'; }
+  else { msg = `📖 ${score}/${qs.length} — Keep practising — re-read the notes and try again.`; col = 'var(--error)'; }
+
+  box.className = 'score-box show';
+  box.style.borderColor = col;
+  box.style.color = col;
+  box.textContent = msg;
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ════════════════════ SCROLL REVEAL ════════════════════
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('section').forEach(s => observer.observe(s));
+</script>
+<!-- dv-legal:start (copyright notice and legal links; https://materials.teachingtools.dev/terms.html) -->
+<style id="dv-legal-style">
+#dv-legal,#dv-legal *{all:revert;box-sizing:border-box}
+#dv-legal{position:fixed;z-index:2147483000;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);margin:0;padding:4px 11px;border:0;border-radius:999px;background:rgba(15,18,26,.80);color:#f2f4f8;font:500 12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);opacity:.9;transition:opacity .2s}
+#dv-legal:hover,#dv-legal:focus-within{opacity:1}
+#dv-legal a{color:#a9dcff;text-decoration:underline;text-underline-offset:2px;font:inherit}
+#dv-legal a:hover{color:#fff}
+#dv-legal a:focus-visible,#dv-legal button:focus-visible{outline:2px solid #ffd166;outline-offset:2px;border-radius:3px}
+#dv-legal .dv-badge{display:none;cursor:pointer;margin:0;padding:0;border:0;background:none;color:inherit;font:600 14px/26px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:26px;height:26px;text-align:center}
+#dv-legal.dv-min{padding:0}
+#dv-legal.dv-min .dv-badge{display:block}
+#dv-legal.dv-min .dv-full{display:none}
+#dv-legal.dv-min.dv-open{padding:0 11px 0 0}
+#dv-legal.dv-min.dv-open .dv-full{display:inline}
+@media (max-width:560px){#dv-legal .dv-long{display:none}}
+@media print{#dv-legal{position:static!important;display:block;margin:12px auto;background:none;color:#000;box-shadow:none;opacity:1}#dv-legal a{color:#000}#dv-legal .dv-badge{display:none}#dv-legal .dv-full{display:inline!important}}
+</style>
+<div id="dv-legal" role="note" aria-label="Copyright and legal notices">
+<button type="button" class="dv-badge" aria-expanded="false" aria-label="Copyright and legal notices">©</button>
+<span class="dv-full">© 2026 Clarence Goh<span class="dv-long"> · Free for learning and teaching. Not for resale</span> · <a href="https://materials.teachingtools.dev/terms.html#terms" target="_blank" rel="noopener">Terms</a> · <a href="https://materials.teachingtools.dev/terms.html#privacy" target="_blank" rel="noopener">Privacy</a></span>
+</div>
+<script>
+/* Puts the notice in a screen corner with no buttons, text or icons under it, and moves it if that changes. */
+(function () {
+  var el = document.getElementById('dv-legal'); if (!el) return;
+  var badge = el.querySelector('.dv-badge');
+  var CORNERS = [['bottom', 8, 'left', 8], ['bottom', 8, 'right', 8], ['top', 8, 'right', 8], ['top', 8, 'left', 8]];
+  var INTERACTIVE = 'a,button,input,select,textarea,label,summary,details,[role=button],[role=link],[role=tab],[role=slider],[role=checkbox],[role=menuitem],[role=switch],[onclick],[contenteditable],[tabindex]';
+  var current = null, timer = 0, ZONE = 600;
+  function put(c) { el.style.top = el.style.bottom = el.style.left = el.style.right = 'auto'; el.style[c[0]] = c[1] + 'px'; el.style[c[2]] = c[3] + 'px'; }
+  function edgeSpots() {  /* corners first, then every 32px along each edge (used for the small badge) */
+    var W = window.innerWidth, H = window.innerHeight, out = CORNERS.slice(), x, y;
+    for (x = 40; x < W - 40; x += 32) { out.push(['bottom', 8, 'left', x]); out.push(['top', 8, 'left', x]); }
+    for (y = 40; y < H - 40; y += 32) { out.push(['bottom', y, 'left', 8]); out.push(['bottom', y, 'right', 8]); }
+    return out;
+  }
+  function hit(a, b) { return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }
+  function shown(n) {
+    if (n.checkVisibility) return n.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+    var s = getComputedStyle(n); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.05;
+  }
+  function clipped(n, r) {  /* scrolled out of view inside a scrolling or clipped panel */
+    for (var p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+      var o = getComputedStyle(p); if (o.overflow === 'visible' && o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+      if (!hit(r, p.getBoundingClientRect())) return true;
+    } return false;
+  }
+  var EDGES = false;
+  function nearCorner(r, W, H) { return EDGES ? (r.left < 70 || r.right > W - 70 || r.top < 70 || r.bottom > H - 70) : ((r.left < ZONE || r.right > W - ZONE) && (r.top < 70 || r.bottom > H - 70)); }
+  function obstacles() {
+    var W = window.innerWidth, H = window.innerHeight, big = W * H * 0.3, out = [];
+    var all = document.body.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i]; if (n === el || el.contains(n)) continue;
+      var tag = n.tagName; if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'NOSCRIPT') continue;
+      var r = n.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.right < 0 || r.bottom < 0 || r.left > W || r.top > H || !nearCorner(r, W, H)) continue;
+      var area = r.width * r.height, solid = false;
+      if (tag === 'IFRAME' || tag === 'VIDEO' || tag === 'IMG' || tag === 'svg' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') solid = area < big || tag === 'IFRAME';
+      else if (n.matches(INTERACTIVE) && tag !== 'CANVAS') solid = area < big;
+      if (solid) { if (shown(n) && !clipped(n, r)) out.push(r); continue; }
+      for (var c = n.firstChild; c; c = c.nextSibling) {  /* the element's own text */
+        if (c.nodeType !== 3 || !/\S/.test(c.data)) continue;
+        if (!shown(n)) break;
+        var rg = document.createRange(); rg.selectNodeContents(c); var rs = rg.getClientRects();
+        for (var k = 0; k < rs.length; k++) if (rs[k].width > 0 && nearCorner(rs[k], W, H) && !clipped(n, rs[k])) out.push(rs[k]);
+      }
+    }
+    return out;
+  }
+  function score(c, obs) {
+    put(c); var b = el.getBoundingClientRect(), r = { left: b.left - 6, right: b.right + 6, top: b.top - 6, bottom: b.bottom + 6 }, s = 0;
+    for (var i = 0; i < obs.length; i++) if (hit(r, obs[i])) s++;
+    return s;
+  }
+  function choose(force) {
+    if (el.classList.contains('dv-open')) return;
+    EDGES = el.classList.contains('dv-min'); var obs = obstacles(); EDGES = false;
+    if (!force && current && score(current, obs) === 0) { put(current); return; }
+    obs = obstacles();
+    el.classList.remove('dv-min');
+    for (var k = 0; k < CORNERS.length; k++) if (score(CORNERS[k], obs) === 0) { current = CORNERS[k]; put(current); return; }
+    el.classList.add('dv-min'); EDGES = true; obs = obstacles(); EDGES = false;
+    var spots = edgeSpots(), best = spots[0], bs = 1e9;
+    for (k = 0; k < spots.length; k++) { var s = score(spots[k], obs); if (s < bs) { bs = s; best = spots[k]; } if (s === 0) break; }
+    current = best; put(best);
+  }
+  function soon(ms, force) { clearTimeout(timer); timer = setTimeout(function () { choose(force); }, ms); }
+  function setOpen(open) { el.classList.toggle('dv-open', open); badge.setAttribute('aria-expanded', open ? 'true' : 'false'); badge.textContent = open ? '\u00d7' : '\u00a9'; badge.setAttribute('aria-label', open ? 'Hide copyright and legal notices' : 'Copyright and legal notices'); }
+  badge.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!el.classList.contains('dv-open')); });
+  document.addEventListener('click', function (e) { if (!el.contains(e.target) && el.classList.contains('dv-open')) setOpen(false); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el.classList.contains('dv-open')) setOpen(false); });
+  window.addEventListener('resize', function () { soon(200, true); });
+  if (window.MutationObserver) new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (!el.contains(m[i].target)) { soon(500, false); return; } })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
+  setInterval(function () { choose(false); }, 2500);
+  if (document.readyState === 'complete') choose(true); else window.addEventListener('load', function () { choose(true); });
+  setTimeout(function () { choose(true); }, 1200);
+})();
+</script>
+<!-- dv-legal:end -->
+</body>
+</html>

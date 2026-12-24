@@ -1,6 +1,6 @@
 # Free classroom software by Clarence Goh
 
-Ten Digital Technologies apps for schools. They run in a web browser, with no login. Each folder is one app: open its `index.html`, or use the link.
+Eleven Digital Technologies apps for schools. They run in a web browser, with no login. Each folder is one app: open its `index.html`, or use the link.
 
 | App | What it does | Folder |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ Ten Digital Technologies apps for schools. They run in a web browser, with no lo
 | [Visual Python](https://python.teachingtools.dev/) | Learn Python by seeing what each line does. | [`learning-python`](learning-python) |
 | [VCE Pseudocode Studio](https://clarence1979.github.io/pseudocodestudio/) | Write, run and practise VCE pseudocode. | [`pseudocodestudio`](pseudocodestudio) |
 | [Blender Labs](https://blender.teachingtools.dev/) | Step-by-step 3D labs: cloth, water, fire, characters and more. | [`blender-lessons`](blender-lessons) |
+| [Operation Sentry](https://materials.teachingtools.dev/sentrygrove.html) | Build and program a Raspberry Pi intruder alarm, step by step. | [`operation-sentry`](operation-sentry) |
 | [EcoCity Studio](https://city.teachingtools.dev/) | Plan a 3D city and see what each choice does to the environment. | [`city`](city) |
 
 More free teacher tools: [teachingtools.dev](https://teachingtools.dev/)
